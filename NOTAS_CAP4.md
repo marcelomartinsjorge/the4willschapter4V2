@@ -1,5 +1,27 @@
 # Capítulo IV (Laus, o Azarão) · Notas
 
+## Versão 10.1 (som e tela do mapa de emoções, 24/11)
+
+Nenhum arquivo de som novo: só o que o capítulo já tinha, sintetizado, e o `sino-tarde.mp3` copiado do Cap. II.
+- **S0 · Continuar:** voz ou som amarrado a um parágrafo que não é o primeiro só toca depois do toque em "Continuar" (nunca mais por tempo estimado de leitura). Vale também para o texto depois da arqueria. Enter aperta o Continuar. A cena do beijo (j2, j2b) ficou exatamente como estava (`semCont`).
+- **S1 · o elmo:** nas telas em que a Laura está de elmo (`elmo: true`), a borda do aço aparece em cima e embaixo, e o som do lugar chega abafado. Quando o elmo cai (c10), a fenda abre e o som fica limpo; nas telas da revelação (`limpo`), o coração disparado não abafa mais o som.
+- **S2 · a revelação:** c10 baixa a multidão em "Ele para." (com o suspiro), o elmo na lama e uma batida em "Ninguém fala."; c10b a c13 com a arena baixa; "— Laura D'Orrose." com eco ("chega até a última fileira e volta"); c13 com uma batida na lei, uma batida forte e quase silêncio em "A Mãe-Rainha escolhida sou eu.", e a chuva voltando em "Respiro. Cheira a chuva."
+- **S4:** a dobradiça sintetizada na d1 e pela metade na d3. **S5:** o sino da Capital, longe, depois da última linha das três noites (j3c, m2, d3).
+- **S6:** o coro "Azarão" (`multidao-azarao`) no "— Azarão!" da arqueria, na i06e (faixa alta) e na i07 (faixas Z e Y). **S7:** o aviso "vai lembrar disso" com o toque de duas notas do Cap. II.
+- **E7 · j3:** "— O conselho vai passar a noite lendo a mesma lei — Justine diz, já de pé. — Por sua causa, alguém vai ter que escrever outra. — Ela sorri."
+- Testado: quatro rotas inteiras (Justine, Markus e a mãe, em PT e EN, com e sem estado do Cap. II), sem erro de JavaScript.
+
+## Versão 10 (mapa de emoções, 24/11)
+
+Itens aprovados do `CAP4_MAPA_DE_EMOCOES.md` (PT e EN). Nenhuma fala gravada mudou e nenhuma voz por índice se deslocou.
+- **E1 · i05:** ela tenta contar o pulso na tenda e desiste antes do vinte (o gesto da Laura de 36 no Cap. VIII nasce aqui).
+- **E2 · v09:** a mão direita do Joseph treme no odre, de manhã (o Cap. VIII cobra).
+- **E3 · c09:** "No laranjal, nenhuma espada pesava assim." (o Cap. VIII: "Aos dezesseis, pesava assim").
+- **E4 · b02:** a primeira vez fora do castelo sem guarda; as ruas não estão no mapa da Mestra.
+- **E5 · c13:** o Simon bate os dois dedos no peito na revelação, para todo jogador (sabendo ou não).
+- **E6 · e01:** ela veste o vestido e fecha as mãos para sentir os calos (eco declarado do Cap. II, decisão D1).
+- A cena do beijo (j2) fica como está no ar.
+
 ## Versão 9.9 (gesto do Markus e quintana, 26/10)
 
 - **v09 · Joseph ria “pelo nariz”**, o sinal do Markus (ar pelo nariz antes do golpe pesado). Agora: “Ele solta uma risada grossa, que bate nas paredes do túnel, e recolhe a bengala.” Não é dublado.

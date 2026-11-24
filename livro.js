@@ -82,7 +82,7 @@ const A = {
   async vozAbafada(url) { const b = await this.buf(url); if (!b) return; const s = this.ctx.createBufferSource(); s.buffer = b; const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1900; const g = this.ctx.createGain(); g.gain.value = 1.1; s.connect(f); f.connect(g); g.connect(this.master); s.start(); },
   stopNarr() { if (this.narr) { const s = this.narr; this.narr = null; try { s.stop(); } catch (e) {} this.duck(false); } },
   abafa(x) { if (!this.lpBed) return; this.lpBed.frequency.setTargetAtTime(18000 - clamp(x, 0, 1) * 16600, this.ctx.currentTime, .6); },
-  duck(on) { if (!this.ctx) return; const t = this.ctx.currentTime; this.bed.gain.cancelScheduledValues(t); this.bed.gain.setTargetAtTime(on ? .25 : 1, t, .25); },
+  duck(on) { if (!this.ctx) return; const t = this.ctx.currentTime, base = this._sil ? this._silN : 1; this.bed.gain.cancelScheduledValues(t); this.bed.gain.setTargetAtTime(on ? Math.min(.25, base) : base, t, .25); },
   setOn(on) { this.on = on; if (this.master) this.master.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, .1); },
   tone(f, d, type = 'sine', v = .08, when = 0, bend = 0) {
     if (!this.ctx) return; const t = this.ctx.currentTime + when, o = this.ctx.createOscillator(), g = this.ctx.createGain();
@@ -100,7 +100,30 @@ const A = {
   async sfx(nome, vol = .6, reserva) { if (!this.ctx) return; const d = await this.once('assets/audio/sfx/' + nome + '.mp3', vol); if (!d && reserva) reserva(); },
   virar() { this.sfx('pagina', .35, () => this.hiss(.35, 2400, .7, .05)); },
   escolha() { this.tone(392, .5, 'sine', .05); this.tone(587, .6, 'sine', .035, .06); },
-  aviso() { this.tone(440, .9, 'triangle', .03); },
+  // v10 · S7: o aviso de consequência é o mesmo toque de duas notas graves do Cap. II, com o fundo baixando meio segundo
+  aviso() { if (!this.ctx) return; this.tone(196, .5, 'sine', .12); this.tone(147, .9, 'sine', .1, .22); const t = this.ctx.currentTime, base = this._sil ? this._silN : 1; this.bed.gain.cancelScheduledValues(t); this.bed.gain.setTargetAtTime(base * .35, t, .08); this.bed.gain.setTargetAtTime(base, t + .6, .4); },
+  // v10 · S0/S2: silêncio de cena (o lugar baixa e fica baixo até outra página soltar)
+  _sil: false, _silN: 1,
+  silencio(nivel = .08) { if (!this.ctx) return; this._sil = true; this._silN = nivel; const t = this.ctx.currentTime; this.bed.gain.cancelScheduledValues(t); this.bed.gain.setTargetAtTime(nivel, t, .45); },
+  solta() { if (!this.ctx || !this._sil) return; this._sil = false; this._silN = 1; const t = this.ctx.currentTime; this.bed.gain.cancelScheduledValues(t); this.bed.gain.setTargetAtTime(1, t, .9); },
+  // v10 · S1: de elmo, o som do lugar chega abafado pelo aço (as vozes já foram gravadas com o filtro)
+  elmoOn: false,
+  setElmo(on) { on = !!on; if (on === this.elmoOn) return; this.elmoOn = on; if (this.lpBed) this.abafa(Math.max(on ? .8 : 0, this.quenteOn ? .62 : 0)); },
+  // v10 · S4: a dobradiça de baixo (sintetizada, a mesma do Cap. II); meia = a porta que fecha só até a metade
+  dobradica(meia) { if (!this.ctx) return; const k = meia ? .55 : 1; this.tone(210, .9 * k, 'sawtooth', .022, 0, .72); this.tone(330, .55 * k, 'sawtooth', .012, .12, .8); this.hiss(.8 * k, 900, 6, .03); },
+  // v10 · S5: o sino da torre, longe e abafado (o mesmo arquivo que fecha o Cap. II)
+  async sinoLonge(vol = .24, atraso = 0) { if (!this.ctx) return; const b = await this.buf('assets/audio/sfx/sino-tarde.mp3'); if (!b) return; const s = this.ctx.createBufferSource(); s.buffer = b; const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; const g = this.ctx.createGain(); g.gain.value = vol; s.connect(f); f.connect(g); g.connect(this.fx); s.start(this.ctx.currentTime + atraso); },
+  // v10 · S2: uma fala que "chega até a última fileira e volta" (eco sintetizado sobre a voz gravada)
+  async narrateEco(url) {
+    this.stopNarr(); const b = await this.buf(url); if (!b) return false;
+    const s = this.ctx.createBufferSource(); s.buffer = b; s.connect(this.master);
+    const d = this.ctx.createDelay(1.5); d.delayTime.value = .42; const fb = this.ctx.createGain(); fb.gain.value = .32; const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200; const wet = this.ctx.createGain(); wet.gain.value = .34;
+    s.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(wet); wet.connect(this.master);
+    s.start(); this.duck(true); this.narr = s; s.onended = () => { if (this.narr === s) { this.narr = null; this.duck(false); } setTimeout(() => { try { wet.disconnect(); } catch (e) {} }, 2500); };
+    return true;
+  },
+  // som de cena pedido por uma linha (o item de som com { cena })
+  cena(nome) { const m = { silencio: () => this.silencio(.08), quietoChuva: () => this.silencio(.45), silencioFundo: () => this.silencio(.03), solta: () => this.solta(), semElmo: () => this.setElmo(false), dobradica: () => this.dobradica(), dobradicaMeia: () => this.dobradica(true), sinoLonge: () => this.sinoLonge(.24, 1.1), batida: () => this.batida(.6), batidaForte: () => this.batida(1) }; [].concat(nome).forEach((n) => m[n] && m[n]()); },
   // o peso: um baque surdo, grave, dentro do peito
   peso() { this.sfx('peso', .7, () => { this.tone(48, 1.4, 'sine', .32, 0, .7); this.hiss(.9, 120, .6, .18, 0, 'lowpass'); }); },
   // batida do coração (sintetizada): tum-tum
@@ -119,7 +142,7 @@ const Coracao = (() => {
     const bpm = Number.isFinite(st.bpm) ? clamp(cena * .5 + st.bpm * .5, 54, 170) : cena;
     const bn = $('#bpmN'); if (bn) bn.textContent = Number.isFinite(st.bpm) ? Math.round(bpm) : '';
     document.body.classList.toggle('dispara', bpm >= 120);
-    A.ctx && A.abafa && A.abafa(Math.max(A.quenteOn ? .62 : 0, bpm >= 120 && !document.body.classList.contains('mg-on') ? (bpm - 115) / 45 : 0));
+    A.ctx && A.abafa && A.abafa(Math.max(A.quenteOn ? .62 : 0, A.elmoOn ? .8 : 0, bpm >= 120 && !document.body.classList.contains('mg-on') && !document.body.classList.contains('limpo') ? (bpm - 115) / 45 : 0));
     document.body.classList.remove('bate'); void document.body.offsetWidth; document.body.classList.add('bate');
     const corpo = Number.isFinite(st.bpm) ? clamp((st.bpm - 72) / 90, 0, 1) : 0;
     if (A.ctx && A.on && (n >= 1 || pesoN > .5 || corpo > .35)) A.batida(clamp(n / 4 + pesoN * .3 + corpo * .25, 0, 1));
@@ -142,7 +165,7 @@ const Coracao = (() => {
 // ---------------------------------------------------------------- a língua de sensação de Laura (vinda do Cap. II)
 // rosto quente = Justine (dourado, lento, som abafado) · lágrimas = mentir (a tela embaça)
 const Sensa = {
-  quente(on) { on = !!on; if (document.body.classList.contains('quente') === on) return; document.body.classList.toggle('quente', on); A.quenteOn = on; A.ctx && A.abafa && A.abafa(on ? .62 : 0); },
+  quente(on) { on = !!on; if (document.body.classList.contains('quente') === on) return; document.body.classList.toggle('quente', on); A.quenteOn = on; A.ctx && A.abafa && A.abafa(Math.max(on ? .62 : 0, A.elmoOn ? .8 : 0)); },
   pulsoQuente() { document.body.classList.remove('quente-pulso'); void document.body.offsetWidth; document.body.classList.add('quente-pulso'); setTimeout(() => document.body.classList.remove('quente-pulso'), 2600); },
   lagrimas() { document.body.classList.remove('lagrimas'); void document.body.offsetWidth; document.body.classList.add('lagrimas'); setTimeout(() => document.body.classList.remove('lagrimas'), 4600); },
 };
@@ -285,7 +308,7 @@ const msAte = (els, k) => { if (!els.length) return 900; if (k < 0) k = els.leng
 function agendaItens(itens, els, base = 0) {
   (itens || []).forEach((it) => {
     const c = { done: false, fim: !!it.fim };
-    c.tocar = () => { if (c.done) return; c.done = true; if (!A.ctx || !A.on) return; if (it.voz) A.narrate(vozUrl(it.voz), null, false); else if (it.s) A.once(it.s, it.v != null ? it.v : .7); };
+    c.tocar = () => { if (c.done) return; c.done = true; if (!A.ctx || !A.on) return; if (it.cena) A.cena(it.cena); if (it.voz) (it.eco ? A.narrateEco(vozUrl(it.voz)) : A.narrate(vozUrl(it.voz), null, false)); else if (it.s) A.once(it.s, it.v != null ? it.v : .7); };
     if (c.fim) cuesPend.push(c);
     later(c.tocar, base + (it.p != null ? msAte(els, it.p) : (it.ms != null ? it.ms : 900)));
   });
@@ -298,8 +321,45 @@ function vozesDe(p) {
 // as falas dubladas de Laura tocam sozinhas
 const vozUrl = (n) => 'assets/audio/voz/' + n + '.mp3';
 const vozDeOpcao = (o, cid) => { const v = nervosa(o, cid) ? o.vozNervosa : o.voz; return typeof v === 'function' ? v(st) : v; };
+document.body.insertAdjacentHTML('beforeend', '<div id="fendaElmo" aria-hidden="true"><i class="t"></i><i class="b"></i></div>');   // v10 · S1
 const ABAFA = /^$/;   // o elmo já vem gravado nos arquivos (efeito aplicado na edição)
 const fala = (nome, ms = 0) => { if (!nome) return; later(() => { if (A.ctx && A.on) A.narrate(vozUrl(nome), null, ABAFA.test(nome)); }, ms); };
+
+// v10 · S0: "Continuar". Voz ou som amarrado a um parágrafo que não é o primeiro só toca depois do toque do leitor,
+// nunca por estimativa do tempo de leitura. O item diz o parágrafo por índice (p) ou pelo texto português exato (em).
+// Página com semCont (a cena do beijo) fica como estava.
+const ptsDe = (list) => [].concat(list || []).map(umPara).flat().filter(Boolean);
+function revelaPorPartes(p, els, cues, pts, chave, fim) {
+  const n = els.length;
+  cues.forEach((it) => {
+    let k = null;
+    if (it.em != null) { const alvo = [].concat(typeof it.em === 'function' ? it.em(st) : it.em); k = pts.findIndex((t) => alvo.includes(t)); if (k < 0) { it._k = -1; return; } }
+    else if (it.p != null) k = it.p < 0 ? n + it.p : it.p;
+    it._k = k == null ? null : Math.max(0, Math.min(n - 1, k));
+  });
+  const vivos = cues.filter((it) => it._k !== -1);
+  if (p.semCont) { agendaItens(vivos, els); return fim(); }
+  const ja = !!st.feitos[chave];
+  const quebras = ja ? [] : [...new Set(vivos.filter((it) => it._k > 0).map((it) => it._k))].sort((a, b) => a - b);
+  agendaItens(vivos.filter((it) => it._k == null || it._k === 0).map((it) => (it.em != null ? Object.assign({}, it, { em: null }) : it)), els);
+  if (!quebras.length) return fim();
+  els.forEach((el, k) => { if (k >= quebras[0]) el.classList.add('espera'); });
+  setNext(false);
+  const passo = (i) => {
+    box.innerHTML = `<button class="cta cont">${U('continuar')}</button>`;
+    box.querySelector('.cont').onclick = () => {
+      if (P[st.i] !== p) return;
+      box.innerHTML = '';
+      const a = quebras[i], b = quebras[i + 1] != null ? quebras[i + 1] : n;
+      els.slice(a, b).forEach((el, j) => { el.classList.remove('espera'); el.style.animationDelay = (j * .35) + 's'; });
+      agendaItens(vivos.filter((it) => it._k === a).map((it) => Object.assign({}, it, { p: null, em: null, ms: 250 })), els);
+      setTimeout(() => { panel.scrollTop = panel.scrollHeight; }, 60);
+      if (i + 1 < quebras.length) later(() => passo(i + 1), Math.min(2000, (b - a) * 350 + 500));
+      else { st.feitos[chave] = 1; salvar(); later(fim, Math.min(1500, (b - a) * 350 + 300)); }
+    };
+  };
+  passo(0);
+}
 
 function render(dir = 1) {
   clearTimers(); cuesPend = []; A.stopNarr(); linkUsados.clear();
@@ -332,16 +392,21 @@ function render(dir = 1) {
   if (narr) {
     ligaNarr(p, narr);
     if (A.ctx && A.on && dir >= 0) later(() => { const b = $('#narr'); if (b && P[st.i] === p && !A.narr) b.click(); }, 700);
-  } else if (p.vozAuto && dir >= 0) agendaItens(vozesDe(p), [...txt.children]);
-  if (p.sons && dir >= 0) agendaItens(p.sons, [...txt.children]);
+  }
+  const cues = dir >= 0 ? [...(!narr && p.vozAuto ? vozesDe(p) : []), ...[].concat(p.sons || [])] : [];
   if (cena) $('#cena').onclick = () => verCena(cena);
   const efP = valP(p.efeito); if (efP && !st.feitos['ef:' + p.id]) { st.feitos['ef:' + p.id] = 1; const ef = efP; if (ef.flag) st.f[ef.flag] = true; if (ef.peso) later(() => mudaPeso(ef.peso), 1200); }
   if (p.quieto) renderQuieto(p);
-  let livre = true;
-  if (p.escolha) livre = renderEscolha(p);
-  if (p.dialogo) livre = renderDialogo(p);
-  if (p.minijogo) livre = renderMinijogo(p);
-  setNext(livre);
+  A.ctx && A.setElmo(!p.cartao && !!valP(p.elmo)); document.body.classList.toggle('elmo', !p.cartao && !!valP(p.elmo)); document.body.classList.toggle('limpo', !!p.limpo);
+  if (A.ctx) { if (p.silencio != null && dir >= 0) A.silencio(p.silencio); else A.solta(); }
+  const cauda = () => {
+    let livre = true;
+    if (p.escolha) livre = renderEscolha(p);
+    if (p.dialogo) livre = renderDialogo(p);
+    if (p.minijogo) livre = renderMinijogo(p);
+    setNext(livre);
+  };
+  if (p.cartao) cauda(); else revelaPorPartes(p, [...txt.children], cues, ptsDe(p.texto), 'cont:' + p.id, cauda);
   btnPrev.disabled = idxVis(st.i, -1) < 0; btnPrev.textContent = U('voltar');
   btnNext.textContent = p.recomeca ? (LANG === 'en' ? 'Start the chapter again' : 'Recomeçar o capítulo') : p.fim ? U('fim') : U('prox');
   st.feitos[p.id] = st.feitos[p.id] || 1; salvar();
@@ -488,8 +553,9 @@ function renderMinijogo(p) {
   $('#mgGo').onclick = () => { box.innerHTML = ''; MG[tipo](p).then(() => {
     st.feitos['mg:' + p.id] = 1; salvar();
     if (p.avancaDepois) return irProxima();
-    const dep = paras(typeof p.depois === 'function' ? p.depois(st) : p.depois); appendParas(dep); setNext(true); mostraNumeral(p);
-    if (p.sonsDepois) agendaItens(p.sonsDepois, [...txt.children].slice(-dep.length));
+    const depSrc = typeof p.depois === 'function' ? p.depois(st) : p.depois, dep = paras(depSrc); appendParas(dep); mostraNumeral(p);
+    const depEls = [...txt.children].slice(-dep.length);
+    revelaPorPartes(p, depEls, [].concat(p.sonsDepois || []).map((it) => Object.assign({}, it)), ptsDe(depSrc), 'contd:' + p.id, () => setNext(true));
     if (p.vozDepois) fala(p.vozDepois(st), (dep.length * .35 + 1.5) * 1000);
   }); };
   return false;
@@ -583,7 +649,7 @@ btnPrev.onclick = irAnterior;
 addEventListener('keydown', (e) => {
   if (document.body.classList.contains('mg-on') || !$('#cover').classList.contains('hide')) return;
   if ($('#codex').classList.contains('show')) { if (e.key === 'Escape') $('#codex').classList.remove('show'); return; }
-  if (['ArrowRight', 'Enter', ' '].includes(e.key)) { e.preventDefault(); if (!btnNext.disabled) irProxima(); }
+  if (['ArrowRight', 'Enter', ' '].includes(e.key)) { e.preventDefault(); const c = box.querySelector('.cont'); if (c) c.click(); else if (!btnNext.disabled) irProxima(); }
   else if (e.key === 'ArrowLeft') irAnterior();
   else if (/^[1-4]$/.test(e.key)) { const b = box.querySelectorAll('.opt:not(:disabled)')[+e.key - 1]; b && b.click(); }
 });

@@ -716,3 +716,15 @@ body.lagrimas #lagrimas { animation: lagrimas 4.6s ease forwards; }
 /* v9.7 · D2 · a arqueria ganha a tela de treino (usa .cv-tela da cavalgada) */
 .aq-tela { z-index: 20; }
 .j4:has(.aq-tela.on) .aq-ico, .j4:has(.aq-tela.on) .aq-placar { visibility: hidden; }
+
+/* v10 · S0: parágrafo que espera o "Continuar" */
+#ptext > .espera { display: none !important; }
+#choices .cta.cont { margin-top: 6px; }
+/* v10 · S1: a fenda do elmo. Enquanto Laura está de elmo, a tela tem a borda do aço em cima e embaixo; quando o elmo cai, abre */
+#fendaElmo i { position: fixed; left: 0; right: 0; z-index: 3; height: 0; pointer-events: none; transition: height 1.2s cubic-bezier(.2,.7,.2,1); }
+#fendaElmo .t { top: 0; background: linear-gradient(180deg, #020101 0%, #020101 62%, rgba(120,112,104,.22) 63.5%, rgba(2,1,1,.55) 66%, rgba(2,1,1,0) 100%); }
+#fendaElmo .b { bottom: 0; background: linear-gradient(0deg, #020101 0%, #020101 62%, rgba(120,112,104,.22) 63.5%, rgba(2,1,1,.55) 66%, rgba(2,1,1,0) 100%); }
+body.elmo #fendaElmo .t { height: 12vh; }
+body.elmo #fendaElmo .b { height: 10vh; }
+body.mg-on #fendaElmo, body.na-capa #fendaElmo { display: none; }
+@media (max-width: 760px) { body.elmo #fendaElmo .t { height: 9vh; } body.elmo #fendaElmo .b { height: 0; } }
