@@ -44,6 +44,10 @@ const TX = {
       ['Três marcas', 'e a troca recomeça'],
     ],
     taca: ['A taça', 'no jantar, ele girava a taça antes de cada frase'],
+    provErguer: ['A provocação', 'ergui a espada para a arquibancada. Ele vem com dois giros já no primeiro golpe'],
+    provEsperar: ['A espera', 'fiquei parada e ele riu. Descansado, demora mais a sentir os golpes'],
+    lerPes: ['Os pés', 'o de trás gira um palmo antes do golpe pesado. O passo lateral ganha um instante'],
+    lerEscudo: ['O escudo', 'não se mexe para finta. Nem tento'],
     ar: ['O ar', 'antes do golpe pesado, ele puxa o ar pelo nariz. Duas vezes, curto'],
     comecar: 'Ao círculo', teclado: 'Teclado: 1 a 4 escolhem · Espaço golpeia · ↑ escudo · ↓ passo lateral · ← recuar · Enter avança o texto',
     nervo: 'O coração não para quieto hoje. As janelas começam mais estreitas.',
@@ -150,6 +154,10 @@ const TX = {
       ['Three marks', 'and the exchange starts over'],
     ],
     taca: ['The cup', 'at dinner, he spun his cup before every sentence'],
+    provErguer: ['The taunt', 'I raised my sword to the stands. He comes with two spins on the very first blow'],
+    provEsperar: ['The wait', 'I stood still and he laughed. Rested, he takes longer to feel the blows'],
+    lerPes: ['His feet', 'the back one turns a hand’s width before the heavy blow. The sidestep gains an instant'],
+    lerEscudo: ['The shield', 'it doesn’t move for a feint. I don’t even try'],
     ar: ['His breath', 'before the heavy blow, he draws air through his nose. Twice, short'],
     comecar: 'To the circle', teclado: 'Keyboard: 1 to 4 choose · Space strikes · ↑ shield · ↓ sidestep · ← step back · Enter moves the text on',
     nervo: 'My heart won’t keep still today. The windows start narrower.',
@@ -312,6 +320,11 @@ function start(root, opts) {
     const regras = (isM ? T.regrasM : T.regrasJ).slice();
     if (!isM && opts.taca) regras.splice(2, 0, T.taca);
     if (isM && opts.sabeAviso) regras.splice(3, 0, T.ar);
+    // v11 · O6/O8: a entrada da semifinal e o que ela olhou da galeria
+    if (!isM && opts.provocou === 'erguer') regras.splice(2, 0, T.provErguer);
+    if (!isM && opts.provocou === 'esperar') regras.splice(2, 0, T.provEsperar);
+    if (isM && opts.leitura === 'pes') regras.splice(2, 0, T.lerPes);
+    if (isM && opts.leitura === 'escudo') regras.splice(2, 0, T.lerEscudo);
     root.innerHTML = `
       <div class="ar-bg" style="background-image:url('${opts.fundo}')"></div>
       <div class="ar-bg chuva" style="background-image:url('${opts.fundoChuva || opts.fundo}')"></div>
@@ -415,7 +428,7 @@ function start(root, opts) {
     // ---------- o coração estreita as janelas (ms, de cada lado do instante em que o anel fecha)
     const janela = () => {
       const x = clamp((bpm - 80) / 75, 0, 1), k = (falhasFase >= 2 ? 1.35 : 1) * (1 - cansaco * .2) * (opts.janelaK || 1);   // v9: a torcida alarga ou estreita
-      return { lat: (160 - 55 * x) * k, esc: (300 - 100 * x) * k, recuar: (340 - 100 * x) * k, perf: (115 - 35 * x) * k, bom: (230 - 60 * x) * k };
+      return { lat: (160 - 55 * x) * k * (isM && opts.leitura === 'pes' ? 1.2 : 1), esc: (300 - 100 * x) * k, recuar: (340 - 100 * x) * k, perf: (115 - 35 * x) * k, bom: (230 - 60 * x) * k };
     };
 
     // ---------- entrada do leitor
@@ -611,6 +624,7 @@ function start(root, opts) {
     }
     function menuLaus() {
       if (!isM) return ['estocada', 'corte', erroAberto ? 'esperar' : 'finta', 'respirar'];
+      if (opts.leitura === 'escudo' && !(fase === 2 && ouviu)) return ['estocada', 'corte', 'respirar'];   // v11 · O8: ela viu da galeria que ele não morde
       return ['estocada', 'corte', fase === 2 && ouviu ? 'escutar' : 'fintaM', 'respirar'];
     }
     async function turnoLaus() {
@@ -649,7 +663,7 @@ function start(root, opts) {
         await narra(TQ.lateralCedo);
         return 'contra';
       }
-      const base = isM ? .55 * FIO : nAtk < 4 ? .7 : 1;      // v9.7: com o fio ruim, Markus precisa de mais golpes              // Joseph descansado quase não sente; Markus nunca sente muito
+      const base = isM ? .55 * FIO : nAtk < (opts.provocou === 'esperar' ? 5 : 4) ? .7 : 1;   // v11 · O6: quem esperou encontra Joseph descansado por mais tempo      // v9.7: com o fio ruim, Markus precisa de mais golpes              // Joseph descansado quase não sente; Markus nunca sente muito
       const r = g === 'estocada' ? await golpeLaus([[720, 20 * base]]) : await golpeLaus([[780, 15 * base], [540, 15 * base]]);
       mudaBpm(g === 'corte' ? 8 : 3); cansa(g === 'corte' ? .04 : .02);
       guarda = Math.max(0, guarda - r.total); hud();
@@ -764,7 +778,7 @@ function start(root, opts) {
         let tipo;
         if (esperando) tipo = 'largo';
         else if (nAtk === 5 || (nAtk > 5 && visto.erroVolta && nAtk >= visto.erroVolta)) tipo = 'erro';
-        else tipo = intencao || (nAtk <= 1 ? 'alto' : Math.random() < .42 ? 'largo' : 'alto');
+        else tipo = intencao || (nAtk <= 1 ? (opts.provocou === 'erguer' ? 'largo' : 'alto') : Math.random() < (opts.provocou === 'erguer' ? .55 : .42) ? 'largo' : 'alto');   // v11 · O6: provocado, ele abre largo
         if (nAtk === 4 && !visto.cansaJ) { visto.cansaJ = 1; ele.vai('cansado', agora, 300); await narra([TQ.b4, TQ.cansa]); }
         if (tipo === 'largo' && esperando) await narra(TQ.largo);
         const r = await defesa(tipo);

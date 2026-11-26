@@ -724,7 +724,25 @@ body.lagrimas #lagrimas { animation: lagrimas 4.6s ease forwards; }
 #fendaElmo i { position: fixed; left: 0; right: 0; z-index: 3; height: 0; pointer-events: none; transition: height 1.2s cubic-bezier(.2,.7,.2,1); }
 #fendaElmo .t { top: 0; background: linear-gradient(180deg, #020101 0%, #020101 62%, rgba(120,112,104,.22) 63.5%, rgba(2,1,1,.55) 66%, rgba(2,1,1,0) 100%); }
 #fendaElmo .b { bottom: 0; background: linear-gradient(0deg, #020101 0%, #020101 62%, rgba(120,112,104,.22) 63.5%, rgba(2,1,1,.55) 66%, rgba(2,1,1,0) 100%); }
-body.elmo #fendaElmo .t { height: 12vh; }
-body.elmo #fendaElmo .b { height: 10vh; }
+/* v11 · H2: a fenda respira com o coração (até 3 vh a mais com o peito disparado) */
+body.elmo #fendaElmo .t { height: calc(12vh + var(--elmo-k, 0) * 3vh); }
+body.elmo #fendaElmo .b { height: calc(10vh + var(--elmo-k, 0) * 2.4vh); }
 body.mg-on #fendaElmo, body.na-capa #fendaElmo { display: none; }
-@media (max-width: 760px) { body.elmo #fendaElmo .t { height: 9vh; } body.elmo #fendaElmo .b { height: 0; } }
+@media (max-width: 760px) { body.elmo #fendaElmo .t { height: calc(9vh + var(--elmo-k, 0) * 2vh); } body.elmo #fendaElmo .b { height: 0; } }
+
+/* v11 · H1: a voz racha. A fala escolhida treme e se parte em duas cores por um instante; a fenda fecha um palmo e volta */
+body.racha #fendaElmo i { transition-duration: .18s; }
+body.racha.elmo #fendaElmo .t { height: calc(14vh + var(--elmo-k, 0) * 3vh); }
+body.racha.elmo #fendaElmo .b { height: calc(12vh + var(--elmo-k, 0) * 2.4vh); }
+body.racha #choices .opt.sel, body.racha #choices .feita { animation: vozRacha .9s cubic-bezier(.3,.7,.3,1) both; }
+@keyframes vozRacha {
+  0% { transform: translateX(0); text-shadow: none; }
+  12% { transform: translateX(-3px); text-shadow: 2px 0 rgba(190,60,50,.75), -2px 0 rgba(120,170,200,.6); }
+  24% { transform: translateX(3px); text-shadow: -2px 0 rgba(190,60,50,.75), 2px 0 rgba(120,170,200,.6); }
+  38% { transform: translateX(-1px); text-shadow: 1px 0 rgba(190,60,50,.5), -1px 0 rgba(120,170,200,.4); }
+  100% { transform: translateX(0); text-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.racha #choices .opt.sel, body.racha #choices .feita { animation: none; color: #d9b9a8; }
+  body.racha #fendaElmo i, #fendaElmo i { transition: none; }
+}

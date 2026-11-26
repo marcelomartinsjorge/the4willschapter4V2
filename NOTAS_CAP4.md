@@ -1,5 +1,22 @@
 # Capítulo IV (Laus, o Azarão) · Notas
 
+## Versão 11 (auditoria de interação e HUD, 26/11)
+
+Aplicado todo o `CAP4_AUDITORIA_INTERACAO_E_HUD.md`, com as mídias do Marcelo. Nenhuma fala gravada mudou de lugar e nenhuma voz por índice se deslocou.
+- **O1 · a máscara:** função `mascara(st)` (fanfarrão / sombra), calculada das escolhas, sem barra e sem número. Fanfarrão: flecha.ignorar, lanca.erguer, piada.piada, entrada.erguer (×2). Sombra: flecha.aceno, lanca.baixar, varr.recusar (no lugar do "errar" da auditoria, que é esperteza e não sumiço), piada.calar, entrada.esperar (×2). Aparece na multidão da a04 (com `multidao-festa` ou `multidao-aposta`), no Joseph do túnel (v09), no cumprimento do Markus (c08), na arquibancada da revelação (c13) e numa linha do resumo. Vai no `estadoFinal` (`mascara`, `entrada`, `galeria`).
+- **O2 · o Cap. II no elmo:** lê o `perfil` do Cap. II (v26). Quem mostrou mais (`tendencia > 1`) tem meio segundo a menos nos deslizes cronometrados e ouve "Passei a vida inteira deixando ver…" na i01; quem escondeu mais ganha meio segundo e ouve "Esconder, eu sei…". As duas vozes esperam a narração da página acabar (`espera: true`).
+- **O4 · o oficial do placar** (`placarDesconfia`) volta na i07 (com a imagem nova, `oficial-placar.jpg`) e na c13. **6.2:** `josephSabeCilha` vira fala do Joseph na v09; três deslizes ou mais viram a fala do escudeiro na c13.
+- **O5 / O10:** recusar o fogo → o cavalariço comenta na i05b. Calar a cilha → o escudeiro do Joseph desvia os olhos na v09.
+- **O6 · a entrada (página nova a05b):** erguer a espada (voz "Look at me.", imagem `entrada-espada.jpg` só com o lenço no braço), bater no escudo (voz "I'm still here.") ou esperar (respiração longa). A arena recebe `provocou`: erguer → Joseph abre com dois giros e usa mais o golpe largo; esperar → Joseph sente menos os golpes por mais tempo. A torcida também conta (erguer +3, esperar −2).
+- **O8 · a galeria pela fenda:** a luta do Markus (a12) virou o minijogo da fenda com a imagem nova (`galeria-fenda.jpg`), gravado em `galeria`. Elmo → a dica do ar pelo nariz; pés → o passo lateral fica 20% mais largo na final; escudo → a finta sai do menu (ela já sabe); tribuna → a Justine olhando, e nenhuma dica. O Simon da tenda dá a dica do nariz a quem não olhou o elmo. O resumo diz para onde ela olhou.
+- **O14 · avisos:** de 47 para 23, só onde há consequência conferida. "Reparou" nos riscos de ser descoberta, "guardou" na noite e no flashback. Saíram os de corpo, bicho, conduta e o da noite.
+- **H1 · a voz racha:** em todo deslize, a fala escolhida treme em duas cores, a fenda fecha um palmo e volta, e a viseira estala (`viseira.mp3`). Sem movimento com `prefers-reduced-motion`.
+- **H2 · a fenda respira:** as faixas do elmo engrossam com o coração (`--elmo-k`).
+- **H3:** as vozes antigas já vinham com o elmo gravado. As duas novas da entrada recebem o filtro em código (`ABAFA`).
+- **Sons novos:** `respiro-elmo` em laço nos minijogos de passos e fenda (fora do abafado), `viseira` também na c08, `multidao-festa` e `multidao-aposta`, `respiro-longo`. **O tema da Laura** (`tema-laura.mp3`, o mesmo arquivo do Cap. II) toca inteiro uma vez, na c10b, quando a Justine fica de pé. A dobradiça agora usa a gravada do Cap. II (`dobradica.mp3`); a meia porta da d3 continua sintetizada.
+- **Regressão corrigida:** dois acertos da v9.9 tinham voltado no ar ("Ele ri pelo nariz", no túnel, e o Cinza "pelo nariz"). Voltaram a ser a risada grossa e "pelas ventas", agora mais importante porque olhar o nariz do Markus virou escolha.
+- Testado: três rotas inteiras (Justine PT, Markus PT e a mãe EN, com e sem o Cap. II), a arena recebendo `provocou`/`leitura`, as páginas com os dois perfis de máscara e as capturas da fenda, da entrada e da voz rachando. Sem erro de JavaScript.
+
 ## Versão 10.1 (som e tela do mapa de emoções, 24/11)
 
 Nenhum arquivo de som novo: só o que o capítulo já tinha, sintetizado, e o `sino-tarde.mp3` copiado do Cap. II.

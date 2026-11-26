@@ -110,7 +110,7 @@ const A = {
   elmoOn: false,
   setElmo(on) { on = !!on; if (on === this.elmoOn) return; this.elmoOn = on; if (this.lpBed) this.abafa(Math.max(on ? .8 : 0, this.quenteOn ? .62 : 0)); },
   // v10 · S4: a dobradiça de baixo (sintetizada, a mesma do Cap. II); meia = a porta que fecha só até a metade
-  dobradica(meia) { if (!this.ctx) return; const k = meia ? .55 : 1; this.tone(210, .9 * k, 'sawtooth', .022, 0, .72); this.tone(330, .55 * k, 'sawtooth', .012, .12, .8); this.hiss(.8 * k, 900, 6, .03); },
+  dobradica(meia) { if (!this.ctx) return; if (!meia && !this._dobSint) { this._dobSint = 1; return this.sfx('dobradica', .6, () => { this._dobSint = 0; this.dobradica(); }).then(() => { this._dobSint = 0; }); } const k = meia ? .55 : 1; this.tone(210, .9 * k, 'sawtooth', .022, 0, .72); this.tone(330, .55 * k, 'sawtooth', .012, .12, .8); this.hiss(.8 * k, 900, 6, .03); },
   // v10 · S5: o sino da torre, longe e abafado (o mesmo arquivo que fecha o Cap. II)
   async sinoLonge(vol = .24, atraso = 0) { if (!this.ctx) return; const b = await this.buf('assets/audio/sfx/sino-tarde.mp3'); if (!b) return; const s = this.ctx.createBufferSource(); s.buffer = b; const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; const g = this.ctx.createGain(); g.gain.value = vol; s.connect(f); f.connect(g); g.connect(this.fx); s.start(this.ctx.currentTime + atraso); },
   // v10 · S2: uma fala que "chega até a última fileira e volta" (eco sintetizado sobre a voz gravada)
@@ -122,8 +122,19 @@ const A = {
     s.start(); this.duck(true); this.narr = s; s.onended = () => { if (this.narr === s) { this.narr = null; this.duck(false); } setTimeout(() => { try { wet.disconnect(); } catch (e) {} }, 2500); };
     return true;
   },
+  // v11 · o tema da Laura: o mesmo arquivo do Cap. II, inteiro, uma vez (c10b). Entra baixo e devolve o fundo ao nível em que estava.
+  async tema(ini = 0, dur = 20, vol = .3) {
+    if (!this.ctx || !this.on) return; this.paraTema(.4);
+    const b = await this.buf('assets/audio/tema-laura.mp3'); if (!b) return;
+    const t = this.ctx.currentTime, s = this.ctx.createBufferSource(), g = this.ctx.createGain(), d = Math.min(dur, b.duration - ini);
+    s.buffer = b; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + 1.4); g.gain.setValueAtTime(vol, t + Math.max(1.5, d - 3)); g.gain.linearRampToValueAtTime(.0001, t + d);
+    s.connect(g); g.connect(this.master); s.start(t, ini, d); this._tema = { s, g };
+    const base = () => (this._sil ? this._silN : 1);
+    this.bed.gain.cancelScheduledValues(t); this.bed.gain.setTargetAtTime(Math.min(.5, base()), t, .8); setTimeout(() => { if (this.ctx) this.bed.gain.setTargetAtTime(base(), this.ctx.currentTime, 1.2); }, Math.max(0, d - 1) * 1000);
+  },
+  paraTema(fade = 1.2) { const h = this._tema; if (!h || !this.ctx) return; this._tema = null; const t = this.ctx.currentTime; h.g.gain.cancelScheduledValues(t); h.g.gain.setValueAtTime(Math.max(.0001, h.g.gain.value), t); h.g.gain.linearRampToValueAtTime(.0001, t + fade); try { h.s.stop(t + fade + .05); } catch (e) {} },
   // som de cena pedido por uma linha (o item de som com { cena })
-  cena(nome) { const m = { silencio: () => this.silencio(.08), quietoChuva: () => this.silencio(.45), silencioFundo: () => this.silencio(.03), solta: () => this.solta(), semElmo: () => this.setElmo(false), dobradica: () => this.dobradica(), dobradicaMeia: () => this.dobradica(true), sinoLonge: () => this.sinoLonge(.24, 1.1), batida: () => this.batida(.6), batidaForte: () => this.batida(1) }; [].concat(nome).forEach((n) => m[n] && m[n]()); },
+  cena(nome) { const m = { silencio: () => this.silencio(.08), quietoChuva: () => this.silencio(.45), silencioFundo: () => this.silencio(.03), solta: () => this.solta(), semElmo: () => this.setElmo(false), dobradica: () => this.dobradica(), dobradicaMeia: () => this.dobradica(true), sinoLonge: () => this.sinoLonge(.24, 1.1), batida: () => this.batida(.6), batidaForte: () => this.batida(1), tema: () => this.tema() }; [].concat(nome).forEach((n) => m[n] && m[n]()); },
   // o peso: um baque surdo, grave, dentro do peito
   peso() { this.sfx('peso', .7, () => { this.tone(48, 1.4, 'sine', .32, 0, .7); this.hiss(.9, 120, .6, .18, 0, 'lowpass'); }); },
   // batida do coração (sintetizada): tum-tum
@@ -154,6 +165,7 @@ const Coracao = (() => {
     const corpo = Number.isFinite(st.bpm) ? clamp((st.bpm - 72) / 90, 0, 1) : 0;
     root.style.setProperty('--pulso', clamp((nivel + extra) / 4 * .75 + corpo * .25, 0, 1).toFixed(3));
     root.style.setProperty('--peso', pesoN.toFixed(3));
+    root.style.setProperty('--elmo-k', (Number.isFinite(st.bpm) ? clamp((st.bpm - 96) / 50, 0, 1) : 0).toFixed(3));   // v11 · H2
     requestAnimationFrame(desenha);
   };
   return {
@@ -167,6 +179,8 @@ const Coracao = (() => {
 const Sensa = {
   quente(on) { on = !!on; if (document.body.classList.contains('quente') === on) return; document.body.classList.toggle('quente', on); A.quenteOn = on; A.ctx && A.abafa && A.abafa(Math.max(on ? .62 : 0, A.elmoOn ? .8 : 0)); },
   pulsoQuente() { document.body.classList.remove('quente-pulso'); void document.body.offsetWidth; document.body.classList.add('quente-pulso'); setTimeout(() => document.body.classList.remove('quente-pulso'), 2600); },
+  // v11 · H1: a voz racha. A fala escolhida treme, a fenda fecha um palmo e volta, e a viseira estala.
+  racha() { const b = document.body; b.classList.remove('racha'); void b.offsetWidth; b.classList.add('racha'); A.sfx && A.sfx('viseira', .45); setTimeout(() => b.classList.remove('racha'), 950); },
   lagrimas() { document.body.classList.remove('lagrimas'); void document.body.offsetWidth; document.body.classList.add('lagrimas'); setTimeout(() => document.body.classList.remove('lagrimas'), 4600); },
 };
 const valP = (v) => (typeof v === 'function' ? v(st) : v);
@@ -308,7 +322,7 @@ const msAte = (els, k) => { if (!els.length) return 900; if (k < 0) k = els.leng
 function agendaItens(itens, els, base = 0) {
   (itens || []).forEach((it) => {
     const c = { done: false, fim: !!it.fim };
-    c.tocar = () => { if (c.done) return; c.done = true; if (!A.ctx || !A.on) return; if (it.cena) A.cena(it.cena); if (it.voz) (it.eco ? A.narrateEco(vozUrl(it.voz)) : A.narrate(vozUrl(it.voz), null, false)); else if (it.s) A.once(it.s, it.v != null ? it.v : .7); };
+    c.tocar = () => { if (c.done) return; if (it.espera && A.narr) { later(c.tocar, 400); return; } c.done = true; if (!A.ctx || !A.on) return; if (it.cena) A.cena(it.cena); if (it.voz) (it.eco ? A.narrateEco(vozUrl(it.voz)) : A.narrate(vozUrl(it.voz), null, !!it.abafa || ABAFA.test(it.voz))); else if (it.s) A.once(it.s, it.v != null ? it.v : .7); };
     if (c.fim) cuesPend.push(c);
     later(c.tocar, base + (it.p != null ? msAte(els, it.p) : (it.ms != null ? it.ms : 900)));
   });
@@ -318,11 +332,13 @@ function vozesDe(p) {
   if (typeof v === 'string') { const va = typeof p.vozAtraso === 'function' ? p.vozAtraso(st) : p.vozAtraso; return [{ voz: v, ms: va != null ? va : (txt.children.length * .35 + 1.2) * 1000 }]; }
   return [].concat(v);
 }
+// v11 · a respiração dentro do elmo, em laço, enquanto dura um minijogo de olhar ou de contar passos
+function respiroElmo() { let h = null, vivo = true; if (A.ctx && A.on && A.loop) A.loop('assets/audio/sfx/respiro-elmo.mp3', .32, 1.2).then((x) => { if (!x) return; try { x.g.disconnect(); x.g.connect(A.fx); } catch (e) {} if (vivo) h = x; else A.stop(x, .3); }); return () => { vivo = false; if (h) A.stop(h, 1.2); }; }
 // as falas dubladas de Laura tocam sozinhas
 const vozUrl = (n) => 'assets/audio/voz/' + n + '.mp3';
 const vozDeOpcao = (o, cid) => { const v = nervosa(o, cid) ? o.vozNervosa : o.voz; return typeof v === 'function' ? v(st) : v; };
 document.body.insertAdjacentHTML('beforeend', '<div id="fendaElmo" aria-hidden="true"><i class="t"></i><i class="b"></i></div>');   // v10 · S1
-const ABAFA = /^$/;   // o elmo já vem gravado nos arquivos (efeito aplicado na edição)
+const ABAFA = /^(olhem-para-mim|ainda-aqui)$/;   // v11 · H3: as duas falas novas da entrada, gravadas sem o elmo;   // o elmo já vem gravado nos arquivos (efeito aplicado na edição)
 const fala = (nome, ms = 0) => { if (!nome) return; later(() => { if (A.ctx && A.on) A.narrate(vozUrl(nome), null, ABAFA.test(nome)); }, ms); };
 
 // v10 · S0: "Continuar". Voz ou som amarrado a um parágrafo que não é o primeiro só toca depois do toque do leitor,
@@ -475,7 +491,7 @@ function aplicar(o) {
   if (!o) return;
   if (o.eixo) { st.perfil = st.perfil || {}; st.perfil[o.eixo] = (st.perfil[o.eixo] || 0) + 1; }
   if (o.peso) mudaPeso(o.peso);
-  if (o.deslize) { st.deslizes = (st.deslizes || 0) + 1; st.bpm = Math.min(170, (st.bpm || 96) + 8); Coracao.extra(3); A.batida && A.batida(1); }
+  if (o.deslize) { st.deslizes = (st.deslizes || 0) + 1; st.bpm = Math.min(170, (st.bpm || 96) + 8); Coracao.extra(3); A.batida && A.batida(1); Sensa.racha(); }
   if (o.flag) [].concat(o.flag).forEach((f) => { st.f[f] = true; });
   if (o.aviso) later(() => toast(tr(o.aviso)), 500);
   if (o.lagrimas) later(() => Sensa.lagrimas(), 900);
@@ -484,7 +500,7 @@ function aplicar(o) {
 function escolher(p, id) {
   const e = p.escolha; if (st.escolhas[e.id]) return;
   const o = e.opcoes.find((x) => x.id === id); marcaNervosa(o, e.id); st.escolhas[e.id] = id;
-  if (o.fundo) { (st.fundoPag = st.fundoPag || {})[p.id] = o.fundo; setFundo(o.fundo); }
+  { const fu = typeof o.fundo === 'function' ? o.fundo(st) : o.fundo; if (fu) { (st.fundoPag = st.fundoPag || {})[p.id] = fu; setFundo(fu); } }
   box.classList.remove('sobPressao'); Coracao.extra(0);
   const sel = box.querySelector(`.opt[data-id="${id}"]`);
   box.querySelectorAll('.opt').forEach((b) => { b.disabled = true; b.classList.toggle('sel', b.dataset.id === id); });
@@ -567,9 +583,9 @@ const pegaBpm = (r) => { if (r && Number.isFinite(r.bpm)) st.bpm = r.bpm; };
 const MG = {
   // ---------- os treze passos da borda até o centro
   passos(p) {
-    const o = abreOverlay('j4 passos');
+    const o = abreOverlay('j4 passos'); const resp = respiroElmo();
     return window.JOGOS4.passos(o, { lang: LANG, A, bpm: st.bpm, video: p.passos.video, img: p.passos.img }).then((r) => {
-      pegaBpm(r); (st.passos = st.passos || []).push(Object.assign({ qual: p.passos.qual }, r)); registrar('passos_' + p.passos.qual, r.firmes >= 9 ? 'firmes' : 'tremidos'); salvar(); fechaOverlay();
+      pegaBpm(r); (st.passos = st.passos || []).push(Object.assign({ qual: p.passos.qual }, r)); registrar('passos_' + p.passos.qual, r.firmes >= 9 ? 'firmes' : 'tremidos'); salvar(); resp(); fechaOverlay();
     });
   },
   arqueria(p) {
@@ -600,9 +616,9 @@ const MG = {
     return window.JOGOS4.amolar(o, { lang: LANG, A, bpm: st.bpm, video: p.amolar.video }).then((r) => { pegaBpm(r); st.amolar = r; salvar(); fechaOverlay(); });
   },
   fenda(p) {
-    const o = abreOverlay('j4 fenda');
+    const o = abreOverlay('j4 fenda'); const resp = respiroElmo(), ch = p.fenda.chave || 'olhar';   // v11 · O8: a galeria grava em outra chave
     return window.JOGOS4.fenda(o, { lang: LANG, A, img: p.fenda.img, proporcao: p.fenda.proporcao, segundos: p.fenda.segundos, pontos: p.fenda.pontos.map((q) => Object.assign({}, q, { rotulo: tr(q.rotulo) })) }).then((id) => {
-      st.escolhas.olhar = id || 'nenhum'; registrar('olhar', id || 'nenhum'); salvar(); fechaOverlay();
+      st.escolhas[ch] = id || 'nenhum'; registrar(ch, id || 'nenhum'); salvar(); resp(); fechaOverlay();
     });
   },
   // ---------- a arena: Joseph e Markus. Vencer é canon: perdeu, tenta de novo.
@@ -612,7 +628,8 @@ const MG = {
     return window.ARENA.start(o, {
       lang: LANG, A, quem: q, bpm: st.bpm + (q === 'markus' ? (st.escolhas.assistir === 'assistir' ? 12 : -10) : 0) + ((L.torcida && L.torcida(st, q).bpm) || 0),
       cansaco: q === 'joseph' ? .12 : Math.max(0, .1 + (st.escolhas.assistir === 'assistir' ? .15 : 0) + (st.escolhas.comer === 'comer' ? 0 : .1) - .03 * ((st.respiroTenda && st.respiroTenda.bons) || 0) + .3 * ((st.arena && st.arena.joseph && st.arena.joseph.cansacoFinal) || .2)), fundo: p.arena.fundo, fundoChuva: p.arena.fundoChuva, videoElmo: p.arena.videoElmo && vsrc(p.arena.videoElmo),
-      sabeAviso: st.escolhas.assistir === 'assistir' || ((window.AQV_ANTES || {}).cap2 || {}).simon === 'verdade',
+      sabeAviso: L.arenaExtra ? L.arenaExtra(st, q).sabeAviso : (st.escolhas.assistir === 'assistir' || ((window.AQV_ANTES || {}).cap2 || {}).simon === 'verdade'),
+      provocou: L.arenaExtra ? L.arenaExtra(st, q).provocou : null, leitura: L.arenaExtra ? L.arenaExtra(st, q).leitura : null,   // v11 · O6/O8
       lencoCabo: st.escolhas.lenco4 === 'cabo', lencoPeito: st.escolhas.lenco4 === 'peito',
       ombro: (((window.AQV_ANTES || {}).cap3 || {}).correcoes || 0) >= 3, tentativas: tent[q] || 0,
       taca: !!(((window.AQV_ANTES || {}).cap2 || {}).jantar),

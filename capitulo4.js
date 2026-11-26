@@ -31,6 +31,15 @@ const justineDePe = (st) => lenco(st) === 'braco' || desconfia();
 // o que o Cap. II deixou (v8): aula, jantar, o que ela engoliu, o afeto de Justine
 const jogouII = () => !!c2().jantar;
 const aula2 = () => c2().aula || {};
+// v11 · O2: o quanto ela deixou ver no Cap. II (perfil, v26) muda o quanto a voz do Laus aguenta
+const tendencia = () => { const p = c2().perfil || {}; return (p.mostra || 0) - (p.esconde || 0); };
+const janelaVoz = (st) => (st.bpm > 120 ? 3 : 4) + (tendencia() > 1 ? -.5 : tendencia() < -1 ? .5 : 0);
+// v11 · O1: a máscara, o tipo de Laus que o mundo viu. Não é gravada nem mostrada: sai das escolhas.
+const mascara = (st, lim = 2) => { const E = st.escolhas;
+  const f = (E.flecha === 'ignorar') + (E.lanca === 'erguer') + (E.piada === 'piada') + 2 * (E.entrada === 'erguer');
+  const s = (E.flecha === 'aceno') + (E.lanca === 'baixar') + (E.varr === 'recusar') + (E.piada === 'calar') + 2 * (E.entrada === 'esperar');
+  return f - s >= lim ? 'fanfarrao' : s - f >= lim ? 'sombra' : null; };
+const olharGaleria = (st) => st.escolhas.galeria || null;   // v11 · O8: o que ela olhou na luta de Markus
 const leu = (id) => (aula2().leu || []).includes(id);
 const jantar = () => c2().jantar || {};
 const engoliu = (id) => (c2().engoliu || []).includes(id);
@@ -54,7 +63,7 @@ const ptsProvas = (st) => {
 };
 const jogouProvas = (st) => !!(st.cavalgada && st.quintana);
 const eliminado = (st) => jogouProvas(st) && ptsProvas(st).total < 35;
-const simpatia = (st) => { const E = st.escolhas; return (E.flecha === 'falar' ? 2 : E.flecha === 'ignorar' ? -3 : 0) + (E.varr === 'ajudar' ? 2 : 0) + (E.escudeiro === 'denunciar' ? 3 : 0) + (E.lanca === 'erguer' ? 4 : 0) + (st.cavalgada && st.cavalgada.venceuMarkus ? 3 : 0); };
+const simpatia = (st) => { const E = st.escolhas; return (E.flecha === 'falar' ? 2 : E.flecha === 'ignorar' ? -3 : 0) + (E.varr === 'ajudar' ? 2 : 0) + (E.escudeiro === 'denunciar' ? 3 : 0) + (E.lanca === 'erguer' ? 4 : 0) + (E.entrada === 'erguer' ? 3 : E.entrada === 'esperar' ? -2 : 0) + (st.cavalgada && st.cavalgada.venceuMarkus ? 3 : 0); };
 const faixa = (st) => { if (!jogouProvas(st)) return 'Y'; const t = ptsProvas(st).total + simpatia(st); return t >= 80 ? 'Z' : t >= 60 ? 'Y' : 'X'; };
 const lamina = (st) => !!(st.arena && st.arena.markus && st.arena.markus.golpesSofridos === 0);
 const IMG = (n) => 'assets/images/' + n + '.jpg';
@@ -104,7 +113,9 @@ window.LIVRO = {
         T('A arquibancada ainda está meio vazia quando o marechal chama a arqueria. Os maiores atiram primeiro. Atiram como falam, alto, sem esperar, e o público aplaude cada flecha que entra no palheiro, mesmo as que entram na beirada.', 'The stands are still half empty when the marshal calls the archery. The big ones shoot first. They shoot the way they talk, loud, without waiting, and the crowd applauds every arrow that hits the straw, even the ones at the edge.'), // N
         T('Quando chamam o meu nome, só o marechal olha para mim, para conferir se eu ouvi.', 'When they call my name, only the marshal looks at me, to check that I heard.'), // N
         T('Laus, da Casa Merrow. Até hoje, só duas pessoas tinham dito esse nome em voz alta.', 'Laus, of House Merrow. Until today, only two people had ever said that name out loud.'), // N
-      ] },
+        se(() => tendencia() > 1, T('Passei a vida inteira deixando ver. Agora preciso aprender a não deixar.', 'I spent my whole life letting them see. Now I have to learn not to.')), // v11 · O2
+        se(() => tendencia() < -1, T('Esconder, eu sei. Fiz isso a vida inteira.', 'Hiding, I know how to do. I’ve done it my whole life.')), // v11 · O2
+      ], sons: [{ voz: 'i01-mostrou', em: 'Passei a vida inteira deixando ver. Agora preciso aprender a não deixar.', espera: true }, { voz: 'i01-escondeu', em: 'Esconder, eu sei. Fiz isso a vida inteira.', espera: true }] },
 
     { id: 'i02', elmo: true, zona: 'arena', fundo: { img: IMG('arqueria-alvo'), kb: 'in', foco: '50% 48%', dim: .5 }, pulso: 2,
       texto: [
@@ -132,13 +143,13 @@ window.LIVRO = {
             T('— Bom braço, Merrow.', '— Good arm, Merrow.')]),
       ],
       escolha: { id: 'flecha', pergunta: T('Markus', 'Markus'), opcoes: [
-        { id: 'aceno', aviso: T('Markus vai lembrar disso.', 'Markus will remember that.'), txt: T('Inclinar o elmo', 'Tip my helmet'),
+        { id: 'aceno', txt: T('Inclinar o elmo', 'Tip my helmet'),
           resultado: [T('Inclino o elmo uma vez, curto. Ele devolve o mesmo aceno, do mesmo tamanho, e segue.', 'I tip my helmet once, briefly. He returns the same nod, the same size, and walks on.')] },
-        { id: 'falar', se: (st) => (st.bpm || 0) <= 118, aviso: T('Markus vai lembrar disso.', 'Markus will remember that.'), txt: T('"Obrigado."', '"Thanks."'), voz: [{ voz: 'obrigado-flecha', p: 0 }],
+        { id: 'falar', se: (st) => (st.bpm || 0) <= 118, txt: T('"Obrigado."', '"Thanks."'), voz: [{ voz: 'obrigado-flecha', p: 0 }],
           resultado: [T('— Obrigado.', '— Thanks.'), T('Sai grave, como eu ensaiei a semana toda. Ele assente e segue.', 'It comes out low, the way I practised all week. He nods and walks on.')] },
-        { id: 'falar', se: (st) => (st.bpm || 0) > 118, tremida: true, deslize: true, flag: 'markusOuviu', aviso: T('Markus vai lembrar disso.', 'Markus will remember that.'), txt: T('"Ob... obrigado."', '"Th... thanks."'), voz: [{ voz: 'obrigado-flecha-tremida', p: 0 }],
+        { id: 'falar', se: (st) => (st.bpm || 0) > 118, tremida: true, deslize: true, flag: 'markusOuviu', aviso: T('Markus reparou na voz.', 'Markus noticed the voice.'), txt: T('"Ob... obrigado."', '"Th... thanks."'), voz: [{ voz: 'obrigado-flecha-tremida', p: 0 }],
           resultado: [T('— Ob... obrigado.', '— Th... thanks.'), T('A palavra sai em dois pedaços, e o segundo sai fino. Ele franze a testa para a fenda do elmo e segue.', 'The word comes out in two pieces, and the second one comes out thin. He frowns at the slit of my helmet and walks on.')] },
-        { id: 'ignorar', aviso: T('A arquibancada vai lembrar disso.', 'The stands will remember that.'), txt: T('Seguir sem olhar para ele', 'Walk on without looking at him'),
+        { id: 'ignorar', aviso: T('A arquibancada reparou.', 'The stands noticed.'), txt: T('Seguir sem olhar para ele', 'Walk on without looking at him'),
           resultado: (st) => [((st.arqueria && st.arqueria.total) || 0) < 16 ? T('Pego a flecha pela ponta sem virar o elmo e sigo.', 'I take the arrow by the point without turning my helmet and walk on.') : T('Passo por ele sem virar o elmo.', 'I walk past him without turning my helmet.'),
             T('Na arquibancada, alguém assobia comprido.', 'In the stands, someone whistles long and low.')] },
       ] } }, // v9
@@ -149,10 +160,10 @@ window.LIVRO = {
         T('— Seu nome, rapaz, para o placar.', '— Your name, lad, for the board.'), // N
         se((st) => disparado.placar(st), T('O coração está na garganta. A voz não vai sair inteira.', 'My heart is in my throat. My voice won’t come out whole.')), // N
       ],
-      escolha: { id: 'deslize1', urgente: true, somJanela: 'assets/audio/sfx/manopla.mp3', janela: (st) => (st.bpm > 120 ? 3 : 4), padrao: 'tremida', opcoes: [
+      escolha: { id: 'deslize1', urgente: true, somJanela: 'assets/audio/sfx/manopla.mp3', janela: janelaVoz, padrao: 'tremida', opcoes: [
         { id: 'firme', se: (st) => !disparado.placar(st), riscavel: true, voz: 'nome-placar', vozAtraso: 200, txt: T('"Laus, da Casa Merrow."', '"Laus, of House Merrow."'),
           resultado: [T('Ele escreve letra por letra, e vai embora sem olhar para trás.', 'He writes letter by letter, and walks off without looking back.')] },
-        { id: 'tremida', tremida: true, deslize: true, flag: 'placarDesconfia', aviso: T('O oficial do placar vai lembrar disso.', 'The scorekeeper will remember that.'), voz: 'deslize-nome', vozAtraso: 200, txt: T('"La... Laus."', '"La... Laus."'),
+        { id: 'tremida', tremida: true, deslize: true, flag: 'placarDesconfia', aviso: T('O oficial do placar reparou.', 'The scorekeeper noticed.'), voz: 'deslize-nome', vozAtraso: 200, txt: T('"La... Laus."', '"La... Laus."'),
           resultado: [T('Ele levanta os olhos da tábua. Espera.', 'He looks up from the tablet. Waits.'), T('— Laus — repito, mais devagar, de dentro do aço.', '— Laus — I repeat, slower, from inside the steel.'), T('Ele escreve. O coração não acredita que passou.', 'He writes. My heart can’t believe it got past him.')] },
       ] } }, // N
 
@@ -204,14 +215,14 @@ window.LIVRO = {
         T('— Merrow. As moedas. Quantas?', '— Merrow. The coins. How many?'),
       ],
       escolha: { id: 'varr', pergunta: T('O filho dos Varr', 'The Varr son'), opcoes: [
-        { id: 'ajudar', aviso: T('O filho dos Varr vai lembrar disso.', 'The Varr son will remember that.'), txt: T('Escrever a resposta no canto da folha', 'Write the answer in the corner of the page'),
+        { id: 'ajudar', txt: T('Escrever a resposta no canto da folha', 'Write the answer in the corner of the page'),
           resultado: [T('Molho a pena e escrevo um dois pequeno no canto da folha, virado para ele. Ele copia e bate na mesa com a mão aberta.', 'I dip the quill and write a small two in the corner of the page, turned toward him. He copies it and slaps the table with his open hand.'),
             T('Depois ponho o tinteiro em cima do dois. Por cima da folha, ele levanta o polegar para mim.', 'Then I set the inkwell down over the two. Over his page, he raises a thumb at me.'),
             T('Na saída, o marechal recolhe os pergaminhos e demora um pouco mais para pegar o meu.', 'On the way out, the marshal gathers the parchments and takes a little longer to pick up mine.')] },
-        { id: 'recusar', aviso: T('O filho dos Varr vai lembrar disso.', 'The Varr son will remember that.'), txt: T('Balançar o elmo', 'Shake my helmet'),
+        { id: 'recusar', txt: T('Balançar o elmo', 'Shake my helmet'),
           resultado: [T('Balanço o elmo de um lado para o outro. Ele bufa e volta para a própria folha. Escreve três, risca, escreve quatro.', 'I shake my helmet side to side. He snorts and goes back to his own page. Writes three, crosses it out, writes four.'),
             T('Na saída, o marechal recolhe os pergaminhos e demora um pouco mais para pegar o meu.', 'On the way out, the marshal gathers the parchments and takes a little longer to pick up mine.')] },
-        { id: 'errar', aviso: T('O filho dos Varr vai lembrar disso.', 'The Varr son will remember that.'), txt: T('Escrever um número errado', 'Write the wrong number'),
+        { id: 'errar', txt: T('Escrever um número errado', 'Write the wrong number'),
           resultado: [T('Escrevo um quatro no canto da folha, bem desenhado. Ele copia com capricho, a ponta da língua para fora.', 'I write a four in the corner of the page, carefully drawn. He copies it with great care, the tip of his tongue out.'),
             T('Volto para o meu pergaminho e leio a mesma linha três vezes.', 'I go back to my parchment and read the same line three times.'),
             T('Na saída, o marechal recolhe os pergaminhos e demora um pouco mais para pegar o meu.', 'On the way out, the marshal gathers the parchments and takes a little longer to pick up mine.')] },
@@ -235,12 +246,12 @@ window.LIVRO = {
         T('Os outros viram a cabeça para mim, com as canecas paradas no meio do caminho.', 'The others turn their heads toward me, tankards stopped halfway.'),
       ],
       escolha: { id: 'fogo', pergunta: T('A fogueira', 'The fire'), opcoes: [
-        { id: 'sentar', aviso: T('O filho dos Varr vai lembrar disso.', 'The Varr son will remember that.'), flag: 'cilhaDica', txt: T('Sentar no fogo, de elmo', 'Sit by the fire, helmet on'), voz: [{ voz: 'merrow-fogo', p: 1 }],
+        { id: 'sentar', flag: 'cilhaDica', txt: T('Sentar no fogo, de elmo', 'Sit by the fire, helmet on'), voz: [{ voz: 'merrow-fogo', p: 1 }],
           resultado: [T('Sento na ponta do tronco, de elmo, e eles riem porque eu não tiro. Ele me estende uma caneca.', 'I sit at the end of the log, helmet on, and they laugh because I won’t take it off. He holds out a tankard.'),
             T('— Uma só.', '— Just one.'),
             T('Bebo pela fresta da viseira. Escorre pelo queixo, por dentro do aço.', 'I drink through the gap in my visor. It runs down my chin, inside the steel.'),
             T('Quando a caneca acaba, eles falam da cavalgada de amanhã. O escudeiro de Joseph passou a tarde nas baias dos outros, com a desculpa de procurar um balde.', 'When the tankard is empty, they talk about tomorrow’s riding. Joseph’s squire spent the afternoon in other people’s stalls, with the excuse of looking for a bucket.')] },
-        { id: 'recusar', aviso: T('O filho dos Varr vai lembrar disso.', 'The Varr son will remember that.'), txt: T('Recusar com a mão', 'Decline with a raised hand'),
+        { id: 'recusar', txt: T('Recusar com a mão', 'Decline with a raised hand'),
           resultado: [T('Levanto a mão aberta e fico onde estou. Ele dá de ombros e bebe a minha parte.', 'I raise an open hand and stay where I am. He shrugs and drinks my share.')] },
       ] } }, // v9
 
@@ -259,16 +270,17 @@ window.LIVRO = {
         T('A estrebaria ainda cheira a noite. O cavalariço me leva até a última baia sem levantar a candeia.', 'The stable still smells of night. The groom leads me to the last stall without raising his oil lamp.'),
         T('O cavalo que me emprestaram é cinza, malhado, com um rasgo antigo na orelha esquerda. Chama Cinza.', 'The horse they lent me is grey, dappled, with an old tear in his left ear. His name is Cinza, Ash.'),
         T('Ele me vê e deita as orelhas para trás.', 'He sees me and lays his ears back.'),
+        se((st) => st.escolhas.fogo === 'recusar', T('— O que não bebe com os outros — o cavalariço diz, para a candeia, não para mim.', '— The one who won’t drink with the others — the groom says, to the lamp, not to me.')), // v11 · O5
         se((st) => !!st.f.cilhaDica, T('Lembro do escudeiro de Joseph procurando um balde nas baias dos outros.', 'I remember Joseph’s squire looking for a bucket in other people’s stalls.')),
         T('O marechal ainda não chamou. Dá tempo de uma coisa.', 'The marshal hasn’t called yet. There’s time for one thing.'),
       ],
       escolha: { id: 'baia', pergunta: T('Antes da cavalgada', 'Before the riding'), opcoes: [
-        { id: 'pao', aviso: T('O Cinza vai lembrar disso.', 'Cinza will remember that.'), txt: T('Dar o meu pão a ele', 'Give him my bread'),
+        { id: 'pao', txt: T('Dar o meu pão a ele', 'Give him my bread'),
           resultado: [T('Parto o pão do café no meio e acabo dando as duas metades. Ele come da minha manopla aberta, e as orelhas voltam para a frente devagar.', 'I break my breakfast bread in half and end up giving him both halves. He eats from my open gauntlet, and his ears come forward again, slowly.')] },
-        { id: 'cilha', aviso: T('O Cinza vai lembrar disso.', 'Cinza will remember that.'), txt: T('Conferir a cilha', 'Check the girth'),
+        { id: 'cilha', txt: T('Conferir a cilha', 'Check the girth'),
           resultado: [T('Abaixo e passo a mão pela cilha, da barriga dele até a fivela.', 'I crouch and run my hand along the girth, from his belly to the buckle.')] },
-        { id: 'respirar', aviso: T('O Cinza vai lembrar disso.', 'Cinza will remember that.'), txt: T('Encostar o elmo no pescoço dele', 'Rest my helmet against his neck'), voz: [{ voz: 'calma-cavalo', p: 1 }],
-          resultado: [T('Encosto a testa do elmo no pescoço dele e respiro, contando. Ele respira junto, quente, pelo nariz.', 'I rest the brow of my helmet against his neck and breathe, counting. He breathes with me, warm, through his nose.'),
+        { id: 'respirar', txt: T('Encostar o elmo no pescoço dele', 'Rest my helmet against his neck'), voz: [{ voz: 'calma-cavalo', p: 1 }],
+          resultado: [T('Encosto a testa do elmo no pescoço dele e respiro, contando. Ele respira junto, quente, pelas ventas.', 'I rest the brow of my helmet against his neck and breathe, counting. He breathes with me, warm, through his nostrils.'),
             T('— Calma. Calma, agora.', '— Easy. Easy, now.'),
             T('No quarto respiro, o pescoço dele amolece debaixo do aço.', 'On the fourth breath, his neck softens under the steel.')] },
       ] } }, // v9
@@ -306,13 +318,13 @@ window.LIVRO = {
         (st) => (st.escolhas.baia === 'cilha' ? T('A cilha cortada está dentro do meu gibão, encostada na pele.', 'The cut girth is inside my gambeson, against my skin.') : T('A cilha cortada está na minha mão.', 'The cut girth is in my hand.')),
       ],
       escolha: { id: 'escudeiro', pergunta: T('A cilha', 'The girth'), opcoes: [
-        { id: 'denunciar', flag: 'josephSabeCilha', aviso: T('Joseph vai saber disso.', 'Joseph will hear of this.'), txt: T('Mostrar a cilha ao marechal', 'Show the girth to the marshal'), voz: [{ voz: 'cilha-marechal', p: 0 }],
+        { id: 'denunciar', flag: 'josephSabeCilha', aviso: T('Joseph vai saber quem foi.', 'Joseph will know who it was.'), txt: T('Mostrar a cilha ao marechal', 'Show the girth to the marshal'), voz: [{ voz: 'cilha-marechal', p: 0 }],
           resultado: [T('— O escudeiro dele cortou a minha cilha.', '— His squire cut my girth.'),
             T('O marechal olha a cilha, olha o escudeiro, olha para a tenda de Joseph. Manda o escudeiro sair da arena antes do almoço.', 'The marshal looks at the girth, at the squire, at Joseph’s tent. He sends the squire out of the arena before lunch.'),
             T('Lá em cima, quem viu conta para quem não viu.', 'Up in the stands, those who saw tell those who didn’t.')] },
-        { id: 'calar', aviso: T('O escudeiro vai lembrar disso.', 'The squire will remember that.'), txt: T('Guardar a cilha e seguir', 'Keep the girth and walk on'),
+        { id: 'calar', aviso: T('O escudeiro reparou em mim.', 'The squire noticed me.'), txt: T('Guardar a cilha e seguir', 'Keep the girth and walk on'),
           resultado: [T('Passo por ele sem virar o elmo. Ele estala o chicote no ar, atrás de mim, e o Cinza dá um passo de lado.', 'I walk past him without turning my helmet. He cracks the whip in the air behind me, and Cinza takes a step sideways.')] },
-        { id: 'estaca', flag: 'josephNervoso', aviso: T('Joseph vai ver isso.', 'Joseph will see that.'), txt: T('Pendurar a cilha na tenda de Joseph', 'Hang the girth on Joseph’s tent'),
+        { id: 'estaca', flag: 'josephNervoso', aviso: T('Joseph vai ver.', 'Joseph will see it.'), txt: T('Pendurar a cilha na tenda de Joseph', 'Hang the girth on Joseph’s tent'),
           resultado: [T('À tarde, quando todos estão na tribuna, penduro a cilha na estaca da tenda de Joseph, com a fivela para fora. Não deixo bilhete.', 'In the afternoon, while everyone is in the stands, I hang the girth on the stake of Joseph’s tent, buckle facing out. I leave no note.')] },
       ] } }, // v9
 
@@ -354,17 +366,18 @@ window.LIVRO = {
         T('O Cinza para sozinho no fim da raia, ofegando. A lança ainda está na minha mão.', 'Cinza stops on his own at the end of the lane, panting. The lance is still in my hand.'),
       ],
       escolha: { id: 'lanca', pergunta: T('A lança', 'The lance'), opcoes: [
-        { id: 'erguer', aviso: T('A tribuna vai lembrar disso.', 'The royal box will remember that.'), txt: T('Erguer a lança para a tribuna', 'Raise the lance to the royal box'),
+        { id: 'erguer', txt: T('Erguer a lança para a tribuna', 'Raise the lance to the royal box'),
           resultado: [T('Levanto a lança para a tribuna real até o braço doer. Lá em cima, a Mãe-Rainha está de vestido vinho e não sabe para quem está olhando.', 'I raise the lance to the royal box until my arm aches. Up there, the Mother-Queen is in wine red and doesn’t know who she’s looking at.')] },
-        { id: 'baixar', aviso: T('Markus vai lembrar disso.', 'Markus will remember that.'), txt: T('Baixar a lança e sair a passo', 'Lower the lance and ride out at a walk'),
+        { id: 'baixar', txt: T('Baixar a lança e sair a passo', 'Lower the lance and ride out at a walk'),
           resultado: [T('Baixo a ponta da lança até a areia e saio a passo, sem olhar para cima. Na saída, Markus encosta o punho no peito quando eu passo.', 'I lower the lance tip to the sand and ride out at a walk, without looking up. At the exit, Markus touches his fist to his chest as I pass.')] },
       ] } }, // v9
 
     // v9 · meio-dia · a soma
-    { id: 'i07', elmo: true, zona: 'arena', sons: [{ s: 'assets/audio/sfx/multidao-azarao.mp3', em: ['Quando o marechal lê o meu nome, não consegue terminar. Todas as fileiras gritam Azarão por cima dele.', 'O meu nome está lá. Quando o marechal lê, uma parte da arquibancada grita Azarão, e a outra grita mais alto o nome de Markus.'], v: .75 }], fundo: { img: IMG('soma-colunas'), kb: 'in', foco: '40% 45%', dim: .55, clima: 'poeira' }, pulso: (st) => (eliminado(st) ? 2.6 : 2),
+    { id: 'i07', elmo: true, zona: 'arena', sons: [{ s: 'assets/audio/sfx/multidao-azarao.mp3', em: ['Quando o marechal lê o meu nome, não consegue terminar. Todas as fileiras gritam Azarão por cima dele.', 'O meu nome está lá. Quando o marechal lê, uma parte da arquibancada grita Azarão, e a outra grita mais alto o nome de Markus.'], v: .75 }], fundo: (st) => (st.f.placarDesconfia && !eliminado(st) ? { img: IMG('oficial-placar'), kb: 'in', foco: '50% 35%', dim: .5 } : { img: IMG('soma-colunas'), kb: 'in', foco: '40% 45%', dim: .55, clima: 'poeira' }), pulso: (st) => (eliminado(st) ? 2.6 : 2),
       texto: [
         T('Ao meio-dia, os marechais somam os pontos das quatro provas, e nós esperamos embaixo da tribuna. Os grandes fingem que não esperam. Eu conto as colunas. São onze.', 'At noon, the marshals add up the points from the four trials, and we wait beneath the royal box. The big ones pretend they’re not waiting. I count the columns. There are eleven.'), // N
         se((st) => st.escolhas.varr === 'errar', T('O filho dos Varr lê a coluna dele duas vezes. Depois procura o meu elmo na fila.', 'The Varr son reads his column twice. Then he looks for my helmet in the line.')),
+        se((st) => !!st.f.placarDesconfia && !eliminado(st), T('Ao lado do marechal, o oficial do placar segura a tábua de cera. Antes de lerem o meu nome, ele já está olhando para a fila, procurando a fenda do meu elmo.', 'Beside the marshal, the scorekeeper holds his wax tablet. Before they read my name, he’s already looking down the line, searching for the slit of my helmet.')), // v11 · O4
         (st) => (eliminado(st) ? T('O marechal lê quatro nomes e enrola o pergaminho.', 'The marshal reads four names and rolls up the parchment.')
           : faixa(st) === 'Z' ? T('Quando o marechal lê o meu nome, não consegue terminar. Todas as fileiras gritam Azarão por cima dele.', 'When the marshal reads my name, he can’t finish. Every row shouts Underdog over him.')
             : faixa(st) === 'Y' ? T('O meu nome está lá. Quando o marechal lê, uma parte da arquibancada grita Azarão, e a outra grita mais alto o nome de Markus.', 'My name is there. When the marshal reads it, part of the stands shouts Underdog, and the other part shouts Markus’s name louder.')
@@ -400,11 +413,11 @@ window.LIVRO = {
       texto: [T('Tiro a manopla direita e puxo o lenço de Justine de dentro do gibão. Está mais mole do que no dia em que ela me deu, de tanto eu dobrar e desdobrar. O J bordado no canto perdeu um ponto. Ao lado dele, a mancha da bolha do laranjal ficou marrom. Não saiu na água.',
         'I pull my right gauntlet off and draw Justine’s handkerchief out of my gambeson. It’s softer than the day she gave it to me, from all my folding and unfolding. The J embroidered in the corner has lost a stitch. Beside it, the stain from the orangery blister has gone brown. Water didn’t take it out.')], // N
       escolha: { id: 'lenco4', pergunta: T('O lenço', 'The handkerchief'), opcoes: [
-        { id: 'braco', txt: T('Amarrar no braço, à vista', 'Tie it on my arm, in plain sight'), pulso: 2, aviso: T('Justine vai ver isso.', 'Justine will see that.'),
+        { id: 'braco', txt: T('Amarrar no braço, à vista', 'Tie it on my arm, in plain sight'), pulso: 2, aviso: T('Justine vai ver.', 'Justine will see it.'),
           resultado: [T('Os cavaleiros amarram no braço a prenda de uma dama, e não se pergunta de quem é. Amarro por cima da braçadeira esquerda, com dois nós, e calço a manopla. Fica branco contra o aço, pequeno demais para alguém ler qualquer coisa de longe.', 'Knights tie a lady’s favour on their arm, and it isn’t done to ask whose it is. I tie it over my left vambrace, with two knots, and pull the gauntlet back on. It shows white against the steel, too small for anyone to read anything from far off.')] },
-        { id: 'cabo', txt: T('Enrolar no cabo, por baixo da manopla', 'Wrap it round the grip, under the gauntlet'), aviso: T('A mão vai lembrar disso.', 'My hand will remember that.'),
+        { id: 'cabo', txt: T('Enrolar no cabo, por baixo da manopla', 'Wrap it round the grip, under the gauntlet'),
           resultado: [T('Enrolo no cabo da espada, como no laranjal, e fecho a manopla por cima. Ninguém vê. Sinto o J bordado contra a palma.', 'I wrap it round the sword’s grip, like in the orangery, and close the gauntlet over it. Nobody sees. I can feel the embroidered J against my palm.')] },
-        { id: 'peito', txt: T('Guardar no peito', 'Keep it against my chest'), aviso: T('O peito vai lembrar disso.', 'My chest will remember that.'),
+        { id: 'peito', txt: T('Guardar no peito', 'Keep it against my chest'),
           resultado: [T('Dobro e guardo dentro do gibão, do lado esquerdo, onde a placa do peito encosta. Calço a manopla.', 'I fold it and tuck it inside the gambeson, on the left side, where the breastplate rests. I pull the gauntlet back on.')] },
       ] } },
 
@@ -412,6 +425,8 @@ window.LIVRO = {
       texto: [
         T('Quando piso na areia, o público vai ao delírio. Laus, o Azarão, é como me chamam: um nobre de linhagem quase esquecida, o menor entre todos os concorrentes, o nome que ninguém apostava ver chegar tão longe.',
           'When I step onto the sand, the crowd goes wild. Laus, the Underdog, that’s what they call me: a noble of an all-but-forgotten line, the smallest of all the contenders, the name nobody bet on seeing get this far.'), // M
+        (st) => (mascara(st, 1) === 'fanfarrao' ? T('Na fileira de baixo, batem os pés na madeira e gritam Azarão no compasso, como numa festa de colheita.', 'In the lower row they stamp on the boards and chant Underdog in time, like at a harvest feast.')
+          : mascara(st, 1) === 'sombra' ? T('Atrás da cerca, alguém pergunta quanto paga o Azarão. Riem. Moedas mudam de mão.', 'Behind the fence, someone asks what the Underdog pays. They laugh. Coins change hands.') : null), // v11 · O1
         T('Vejo Justine lá em cima, entre a multidão, sentada reta demais. O nervosismo cede um pouco, e o coração acelera de um jeito diferente por um instante, antes de voltar a acelerar de medo.',
           'I see Justine up there, in the crowd, sitting too straight. The nerves give way a little, and my heart speeds up in a different way for a moment, before it goes back to racing with fear.'), // M
         (st) => (lenco(st) === 'braco' ? T('Os olhos dela descem até o meu braço esquerdo e ficam ali. Ela leva a mão à própria manga, onde guarda os lenços, e não tira nada.', 'Her eyes drop to my left arm and stay there. She lifts a hand to her own sleeve, where she keeps her handkerchiefs, and takes nothing out.')
@@ -420,6 +435,7 @@ window.LIVRO = {
         T('Respiro. Conto os passos até o centro da arena.', 'I breathe. I count the steps to the centre of the arena.'), // M
       ],
       minijogo: 'passos', passos: { video: VID('arena-entrada'), img: IMG('arena-tendas'), qual: 'semi' },
+      sons: [{ s: 'assets/audio/sfx/multidao-festa.mp3', em: 'Na fileira de baixo, batem os pés na madeira e gritam Azarão no compasso, como numa festa de colheita.', v: .55 }, { s: 'assets/audio/sfx/multidao-aposta.mp3', em: 'Atrás da cerca, alguém pergunta quanto paga o Azarão. Riem. Moedas mudam de mão.', v: .6 }],
       depois: [T('Doze. Treze. Guardo o número.', 'Twelve. Thirteen. I keep the number.')] }, // M
 
     { id: 'a05', elmo: true, zona: 'arena', fundo: { img: IMG('joseph-retrato'), kb: 'in', foco: '65% 35%', dim: .5 }, pulso: 1.5,
@@ -428,6 +444,26 @@ window.LIVRO = {
           'My opponent is welcomed with cheers too. Joseph is past forty, and after the Tournament he will marry Justine. At dinner he sat beside my mother and looked at me the way you look at a horse before you buy it. Today I have to hide it better.')
         : T('Meu oponente também é recebido com entusiasmo. Joseph já passou dos quarenta anos, e depois do Torneio vai casar com Justine. Cruzei com ele algumas vezes nos corredores do castelo, e os olhos dele sempre demoravam em mim mais do que deviam, descendo e subindo devagar. Hoje preciso disfarçar melhor.',
           'My opponent is welcomed with cheers too. Joseph is past forty, and after the Tournament he will marry Justine. I’ve crossed paths with him a few times in the castle corridors, and his eyes always lingered on me longer than they should, sliding down and up again, slowly. Today I have to hide it better.'))] }, // M + v8 (o noivado de Justine, do Cap. II)
+
+    // v11 · O6: Joseph se exibe; o que o Laus faz em público
+    { id: 'a05b', elmo: true, zona: 'arena', fundo: { img: IMG('arena-tendas'), kb: 'in', foco: '50% 55%', dim: .5 }, pulso: 1.8,
+      texto: [
+        T('Joseph gira a espada para a arquibancada, uma volta inteira, devagar, e as fileiras dele respondem. Depois aponta a ponta para mim, como quem mostra ao público onde vai cortar.', 'Joseph wheels his sword for the stands, one full turn, slowly, and his rows answer. Then he points the tip at me, like a man showing the crowd where he means to cut.'),
+        T('A arena espera o Azarão fazer alguma coisa.', 'The arena waits for the Underdog to do something.'),
+      ],
+      escolha: { id: 'entrada', pergunta: T('Diante da arquibancada', 'Before the stands'), opcoes: [
+        { id: 'erguer', txt: T('Erguer a espada para a arquibancada', 'Raise my sword to the stands'), voz: 'olhem-para-mim', vozAtraso: 700,
+          fundo: (st) => (lenco(st) === 'braco' ? { img: IMG('entrada-espada'), kb: 'in', foco: '55% 35%', dim: .42 } : null),
+          resultado: [T('Ergo a espada, reta, para as fileiras mais altas. Sai baixo, de dentro do aço, antes de eu decidir:', 'I raise my sword, straight, toward the highest rows. It comes out low, from inside the steel, before I decide:'),
+            T('— Olhem para mim.', '— Look at me.'),
+            T('O rugido vem de uma vez. Joseph para de girar. Quando volta à guarda, a boca dele é uma linha.', 'The roar comes all at once. Joseph stops spinning. When he comes back to his guard, his mouth is a line.')] },
+        { id: 'bater', txt: T('Bater a espada no escudo, uma vez', 'Strike my shield with my sword, once'), voz: 'ainda-aqui', vozAtraso: 900, som: 'escudo',
+          resultado: [T('Bato o chato da lâmina no escudo. Uma vez só. O som atravessa a areia, e Joseph para de girar para olhar.', 'I strike the flat of the blade against my shield. Just once. The sound crosses the sand, and Joseph stops spinning to look.'),
+            T('— Ainda estou aqui — digo, para dentro do aço.', '— I’m still here — I say, into the steel.')] },
+        { id: 'esperar', txt: T('Esperar, imóvel', 'Wait, unmoving'), som: 'respiro-longo', pulso: 1.2,
+          resultado: [T('Não me mexo. Deixo a ponta da espada dele apontada para mim até ele cansar o braço.', 'I don’t move. I let the tip of his sword stay pointed at me until his arm tires.'),
+            T('Joseph ri, alto, para a arquibancada, e metade ri com ele. Dentro do elmo, respiro uma vez, comprido.', 'Joseph laughs, loudly, for the stands, and half of them laugh with him. Inside the helmet, I breathe once, long.')] },
+      ] } },
 
     { id: 'a06', elmo: true, zona: 'arena', fundo: { img: IMG('arena-arauto'), kb: 'in', foco: '60% 40%', dim: .55 }, pulso: 1.5,
       texto: [
@@ -473,10 +509,10 @@ window.LIVRO = {
         T('Ele ergue os olhos para a fenda do meu elmo. Espera alguma coisa.', 'He lifts his eyes to the slit of my helmet. He’s waiting for something.'), // N
         se((st) => disparado.joseph(st), T('Cada golpe que levei ainda bate dentro do peito. A voz não vai sair inteira.', 'Every blow I took is still beating inside my chest. My voice won’t come out whole.')), // N
       ],
-      escolha: { id: 'deslize2', urgente: true, somJanela: 'assets/audio/sfx/manopla.mp3', janela: (st) => (st.bpm > 120 ? 3 : 4), padrao: 'tremida', opcoes: [
+      escolha: { id: 'deslize2', urgente: true, somJanela: 'assets/audio/sfx/manopla.mp3', janela: janelaVoz, padrao: 'tremida', opcoes: [
         { id: 'firme', se: (st) => !disparado.joseph(st), riscavel: true, voz: 'laus-obrigado', vozAtraso: 200, txt: T('"Obrigado pelo combate."', '"Thank you for the fight."'),
           resultado: (st) => fimJoseph(st) },
-        { id: 'tremida', tremida: true, deslize: true, flag: 'josephDesconfia', aviso: T('Joseph vai lembrar disso.', 'Joseph will remember that.'), voz: 'deslize-obrigado', vozAtraso: 200, txt: T('"Obrigad... o pelo combate."', '"Thank you for the— ... for the fight."'),
+        { id: 'tremida', tremida: true, deslize: true, flag: 'josephDesconfia', aviso: T('Joseph reparou na voz.', 'Joseph noticed the voice.'), voz: 'deslize-obrigado', vozAtraso: 200, txt: T('"Obrigad... o pelo combate."', '"Thank you for the— ... for the fight."'),
           resultado: (st) => [T('A voz engasga no meio da palavra, e por meio fôlego não é a de Laus.', 'My voice catches in the middle of the word, and for half a breath it isn’t Laus’s.'), T('Joseph ergue a cabeça. Eu baixo a minha. Ele franze a testa e não diz nada. Fica olhando a fenda do meu elmo.', 'Joseph raises his head. I lower mine. He frowns and says nothing. He keeps looking at the slit of my helmet.')].concat(fimJoseph(st)) },
       ] } },
 
@@ -491,9 +527,9 @@ window.LIVRO = {
         T('Lá fora, o sino chama a outra semifinal. Markus. Quero ver como ele levanta o escudo, para que lado gira o corpo, o que faz quando cansa. Mas tudo pode desmoronar por curiosidade, por uma pequena vantagem.', 'Outside, the bell calls the other semifinal. Markus. I want to see how he raises his shield, which way he turns his body, what he does when he tires. But everything could fall apart out of curiosity, for a small advantage.'), // M
       ],
       escolha: { id: 'assistir', pergunta: T('A outra semifinal', 'The other semifinal'), opcoes: [
-        { id: 'assistir', pulso: 2, aviso: T('Laus vai lembrar do que viu.', 'Laus will remember this.'), txt: T('Assistir, da galeria dos competidores, de elmo fechado', 'Watch from the competitors’ gallery, helmet closed'),
+        { id: 'assistir', pulso: 2, txt: T('Assistir, da galeria dos competidores, de elmo fechado', 'Watch from the competitors’ gallery, helmet closed'),
           resultado: [T('Dormir pode esperar. Desço a escada da galeria com o elmo fechado e a cabeça baixa.', 'Sleep can wait. I go down the gallery stairs with my helmet closed and my head low.')] },
-        { id: 'tenda', aviso: T('O corpo vai lembrar do descanso.', 'The body will remember the rest.'), txt: T('Ficar na tenda, comer e dormir', 'Stay in the tent, eat and sleep'),
+        { id: 'tenda', txt: T('Ficar na tenda, comer e dormir', 'Stay in the tent, eat and sleep'),
           resultado: [T('Vou ter que confiar numa boa refeição e no descanso. Como pão e queijo de costas para a entrada, o elmo no colo, e cochilo de gibão antes de o rugido da outra luta acabar.', 'I’ll have to trust a good meal and rest. I eat bread and cheese with my back to the entrance, the helmet in my lap, and doze off in my gambeson before the roar of the other bout dies down.')] }, // M
       ] } },
 
@@ -505,23 +541,37 @@ window.LIVRO = {
         T('Os outros riem.', 'The others laugh.'), // N
       ],
       escolha: { id: 'piada', pergunta: T('Responder?', 'Answer?'), opcoes: [
-        { id: 'piada', voz: 'laus-piada', vozAtraso: 300, aviso: T('O cavaleiro de barba ruiva vai lembrar disso.', 'The red-bearded knight will remember that.'), txt: T('Fazer piada', 'Make a joke'),
+        { id: 'piada', voz: 'laus-piada', vozAtraso: 300, txt: T('Fazer piada', 'Make a joke'),
           resultado: [T('— Tenho medo de que se apaixonem.', '— I’m afraid they’ll fall in love with me.'), T('Riem mais alto, e o de barba ruiva me deixa em paz.', 'They laugh louder, and the red-bearded one leaves me alone.')] },
         { id: 'calar', silencio: true, pulso: 2.5,
           resultado: [T('Não respondo. Ele bate de novo, mais forte, e o som fica rodando dentro da minha cabeça. Depois desiste.', 'I don’t answer. He raps again, harder, and the sound keeps circling inside my head. Then he gives up.')] },
       ] } },
 
-    { id: 'a12', elmo: true, zona: 'arena', se: assistiu, fundo: { img: IMG('markus-semifinal'), kb: 'in', foco: '62% 45%', dim: .5, clima: 'poeira' }, pulso: 1.4, sons: [{ s: 'assets/audio/sfx/rugido.mp3', p: 3, v: .7, fim: true }],
+    { id: 'a12', elmo: true, zona: 'arena', se: assistiu, fundo: { img: IMG('markus-semifinal'), kb: 'in', foco: '62% 45%', dim: .5, clima: 'poeira' }, pulso: 1.4,
       texto: [
-        T('Markus entra sem girar a espada. Não acena. Para no centro, ergue o escudo até a altura do queixo e espera.', 'Markus walks in without spinning his sword. He doesn’t wave. He stops at the centre, raises his shield to chin height, and waits.'), // N
-        T('O filho dos Varr ataca primeiro, três vezes. Markus recebe as três no escudo e não recua um passo. Na quarta, gira o pulso por baixo da lâmina do outro, e a espada de Varr voa, rodando, e cai na areia a cinco passos.', 'The Varr son attacks first, three times. Markus takes all three on his shield and doesn’t give a single step. On the fourth, he turns his wrist under the other’s blade, and Varr’s sword flies, spinning, and lands in the sand five paces away.'), // N
-        T('Qualquer um ali avançaria.', 'Anyone there would have pressed in.'), // N
-        T('Markus não avança. Anda até a espada caída, abaixa, pega pela lâmina e oferece o cabo de volta. A arena inteira fica de pé.', 'Markus doesn’t. He walks to the fallen sword, bends, picks it up by the blade and offers the hilt back. The whole arena rises to its feet.'), // N
-        T('Varr pega a espada com a mão tremendo. Markus volta à guarda e espera de novo. Na troca seguinte, abre um corte fino no antebraço dele, e o arauto encerra.', 'Varr takes the sword with a shaking hand. Markus returns to his guard and waits again. In the next exchange, he opens a thin cut on Varr’s forearm, and the herald ends it.'), // N
-        T('Vitória sem honra não é vitória nenhuma. O arauto diz isso antes de cada combate. Markus é o único que parece ter ouvido.', 'Victory without honour is no victory at all. The herald says it before every bout. Markus is the only one who seems to have listened.'), // N
-        T('Antes do golpe forte, ele puxa o ar pelo nariz, duas vezes, curto. Do fundo da galeria, eu ouço. Na arena, com o público gritando, talvez não ouça. Guardo assim mesmo.', 'Before the heavy blow, he draws air through his nose, twice, short. From the back of the gallery, I hear it. In the arena, with the crowd shouting, maybe I won’t. I keep it anyway.'), // N
-        T('Volto para a tenda quando já está escuro, e o corpo cobra cada degrau.', 'I get back to the tent when it’s already dark, and my body charges me for every step.'), // N
+        T('Markus entra sem girar a espada. Não acena. Para no centro, ergue o escudo até a altura do queixo e espera.', 'Markus walks in without spinning his sword. He doesn’t wave. He stops at the centre, raises his shield to chin height, and waits.'),
+        T('O filho dos Varr ataca primeiro, três vezes. Markus recebe as três no escudo e não recua um passo.', 'The Varr son attacks first, three times. Markus takes all three on his shield and doesn’t give a single step.'),
+        T('Da galeria, entre as colunas, só cabe uma fresta da arena. Um olhar. Escolho onde ele para.', 'From the gallery, between the columns, only a sliver of the arena fits. One look. I choose where it stops.'), // v11 · O8
+      ],
+      minijogo: 'fenda', fenda: { chave: 'galeria', img: IMG('galeria-fenda'), proporcao: 1920 / 1072, segundos: 12, pontos: [
+        { id: 'nariz', x: .505, y: .39, r: .022, ry: .045, rotulo: T('O elmo dele', 'His helmet') },
+        { id: 'escudo', x: .545, y: .52, r: .028, ry: .06, rotulo: T('O escudo', 'The shield') },
+        { id: 'pes', x: .515, y: .71, r: .03, ry: .045, rotulo: T('Os pés', 'His feet') },
+        { id: 'tribuna', x: .40, y: .33, r: .07, ry: .05, rotulo: T('A tribuna', 'The royal box') },
       ] },
+      depois: (st) => [
+        ({ nariz: T('Fico no elmo dele. Antes do golpe forte, ele puxa o ar pelo nariz, duas vezes, curto. Do fundo da galeria, eu ouço. Na arena, com o público gritando, talvez não ouça. Guardo assim mesmo.', 'I stay on his helmet. Before the heavy blow, he draws air through his nose, twice, short. From the back of the gallery, I hear it. In the arena, with the crowd shouting, maybe I won’t. I keep it anyway.'),
+          pes: T('Fico nos pés dele. Não saem do lugar quando o golpe vem. Só o de trás gira um palmo, antes, como uma porta que abre. Guardo o palmo.', 'I stay on his feet. They don’t leave their place when the blow comes. Only the back one turns a hand’s width, before, like a door swinging open. I keep the hand’s width.'),
+          escudo: T('Fico no escudo. Não se mexe para nenhuma finta do Varr. Só desce quando a espada de verdade vem. Ele não olha o ombro de ninguém. Olha a lâmina.', 'I stay on the shield. It doesn’t move for any of Varr’s feints. It only drops when the real blade comes. He doesn’t watch anyone’s shoulder. He watches the steel.'),
+          tribuna: T('Meus olhos fogem para a tribuna. Justine está olhando para a galeria, para o meu lado. Quando volto para a arena, perdi o golpe.', 'My eyes slip to the royal box. Justine is looking at the gallery, my way. When I come back to the arena, I’ve missed the blow.') }[olharGaleria(st)]
+          || T('O rugido me puxa de volta antes de o olhar parar em alguma coisa, e eu perco o golpe.', 'The roar pulls me back before my eyes settle on anything, and I miss the blow.')),
+        T('Na quarta, gira o pulso por baixo da lâmina do outro, e a espada de Varr voa, rodando, e cai na areia a cinco passos.', 'On the fourth, he turns his wrist under the other’s blade, and Varr’s sword flies, spinning, and lands in the sand five paces away.'),
+        T('Qualquer um ali avançaria.', 'Anyone there would have pressed in.'),
+        T('Markus não avança. Anda até a espada caída, abaixa, pega pela lâmina e oferece o cabo de volta. A arena inteira fica de pé.', 'Markus doesn’t. He walks to the fallen sword, bends, picks it up by the blade and offers the hilt back. The whole arena rises to its feet.'),
+        T('Varr pega a espada com a mão tremendo. Markus volta à guarda e espera de novo. Na troca seguinte, abre um corte fino no antebraço dele, e o arauto encerra.', 'Varr takes the sword with a shaking hand. Markus returns to his guard and waits again. In the next exchange, he opens a thin cut on Varr’s forearm, and the herald ends it.'),
+        T('Vitória sem honra não é vitória nenhuma. O arauto diz isso antes de cada combate. Markus é o único que parece ter ouvido.', 'Victory without honour is no victory at all. The herald says it before every bout. Markus is the only one who seems to have listened.'),
+        T('Volto para a tenda quando já está escuro, e o corpo cobra cada degrau.', 'I get back to the tent when it’s already dark, and my body charges me for every step.'),
+      ], sonsDepois: [{ s: 'assets/audio/sfx/rugido.mp3', em: 'Markus não avança. Anda até a espada caída, abaixa, pega pela lâmina e oferece o cabo de volta. A arena inteira fica de pé.', v: .7, fim: true }] },
 
     // ===================================================== III · A VÉSPERA
     { id: 'parte-III', parte: 'III', zona: 'tenda', fundo: { img: IMG('tres-dias'), kb: 'in', dim: .62, clima: 'velas' },
@@ -548,12 +598,12 @@ window.LIVRO = {
         se(() => engoliu('lei'), [T('— A lei diz que vence o melhor.', '— The law says the best one wins.'),
           T('Sai alto demais, com a lona aberta. Simon olha para a entrada, depois para mim.', 'It comes out too loud, with the canvas open. Simon looks at the entrance, then at me.')]), // N v8 (o que ela engoliu no jantar)
         se(() => !!(c2().duelo && c2().duelo.resultado === 'deixou'), T('— E amanhã não baixa a espada. Não pra ele.', '— And tomorrow you don’t lower your sword. Not for him.')), // N
-        (st) => (assistiu(st) ? null : T('— O Markus puxa o ar pelo nariz antes do golpe forte. Duas vezes, curto. Anthony fala disso nas aulas: os grandes respiram antes de pesar.', '— Markus draws air through his nose before the heavy blow. Twice, short. Anthony talks about it in lessons: the big ones breathe before they put their weight in.')), // N
+        (st) => (olharGaleria(st) === 'nariz' ? null : T('— O Markus puxa o ar pelo nariz antes do golpe forte. Duas vezes, curto. Anthony fala disso nas aulas: os grandes respiram antes de pesar.', '— Markus draws air through his nose before the heavy blow. Twice, short. Anthony talks about it in lessons: the big ones breathe before they put their weight in.')), // N
         T('— Amanhã, antes do sol, eu te ajudo com as fivelas.', '— Tomorrow, before sunrise, I’ll help you with the buckles.'), // N
       ],
       escolha: { id: 'simonTenda', pergunta: T('Simon', 'Simon'), opcoes: [
-        { id: 'aceitar', voz: 'antes-sol', vozAtraso: 200, aviso: T('Simon vai lembrar disso.', 'Simon will remember that.'), txt: T('Aceitar', 'Accept'), resultado: [T('— Antes do sol. Se alguém te vir...', '— Before sunrise. If anyone sees you...'), T('— De capuz, eu sou só mais um pajem.', '— In a hood, I’m just another page boy.')] },
-        { id: 'mandar', voz: 'simon-volta', vozAtraso: 200, aviso: T('Simon vai lembrar disso.', 'Simon will remember that.'), txt: T('Mandar Simon embora', 'Send Simon away'), resultado: [T('— Volta. Se alguém te vir aqui, acabou para nós dois.', '— Go back. If anyone sees you here, it’s over for both of us.'), T('Ele fica parado na entrada um tempo. Depois vai.', 'He stands in the entrance a while. Then he goes.')] },
+        { id: 'aceitar', voz: 'antes-sol', vozAtraso: 200, txt: T('Aceitar', 'Accept'), resultado: [T('— Antes do sol. Se alguém te vir...', '— Before sunrise. If anyone sees you...'), T('— De capuz, eu sou só mais um pajem.', '— In a hood, I’m just another page boy.')] },
+        { id: 'mandar', voz: 'simon-volta', vozAtraso: 200, txt: T('Mandar Simon embora', 'Send Simon away'), resultado: [T('— Volta. Se alguém te vir aqui, acabou para nós dois.', '— Go back. If anyone sees you here, it’s over for both of us.'), T('Ele fica parado na entrada um tempo. Depois vai.', 'He stands in the entrance a while. Then he goes.')] },
       ] } },
 
     { id: 'v04', zona: 'tenda', fundo: { img: IMG('tenda-objetos'), kb: 'out', foco: '55% 45%', dim: .7, clima: 'velas' }, pulso: 1.6,
@@ -571,8 +621,8 @@ window.LIVRO = {
           : T('Na entrada da tenda, alguém deixou pão, queijo e uma maçã.', 'At the tent’s entrance, someone has left bread, cheese and an apple.')), // N + v8 (quem serve)
       ],
       escolha: { id: 'comer', pergunta: T('O pão', 'The bread'), opcoes: [
-        { id: 'comer', aviso: T('O corpo vai lembrar disso.', 'The body will remember that.'), txt: T('Comer', 'Eat'), resultado: [T('Como aos pedaços. Metade fica no estômago, metade fica na garganta.', 'I eat in small bites. Half of it stays in my stomach, half stays in my throat.')] },
-        { id: 'nao', pulso: 2, aviso: T('O corpo vai lembrar disso.', 'The body will remember that.'), txt: T('Não comer', 'Don’t eat'), resultado: [T('Não como nada, com receio de que a comida não pare no estômago.', 'I don’t eat anything, afraid the food won’t stay down.')] }, // M
+        { id: 'comer', txt: T('Comer', 'Eat'), resultado: [T('Como aos pedaços. Metade fica no estômago, metade fica na garganta.', 'I eat in small bites. Half of it stays in my stomach, half stays in my throat.')] },
+        { id: 'nao', pulso: 2, txt: T('Não comer', 'Don’t eat'), resultado: [T('Não como nada, com receio de que a comida não pare no estômago.', 'I don’t eat anything, afraid the food won’t stay down.')] }, // M
       ] } },
 
     { id: 'c02', zona: 'manha', fundo: { img: IMG('fivelas'), kb: 'in', foco: '62% 45%', dim: .5 }, pulso: 1.8, vozAuto: (st) => [{ voz: 'so-um', p: simonVem(st) ? 4 : 1 }],
@@ -617,7 +667,7 @@ window.LIVRO = {
           resultado: [T('O escudeiro hesita, faz uma reverência curta e vai.', 'The squire hesitates, gives a short bow, and goes.')] },
         { id: 'calar', se: (st) => !disparado.escudeiro(st), silencio: true, pulso: 2.2,
           resultado: [T('Não respondo. Aponto a arena com o queixo. O escudeiro espera a resposta e vai embora sem ela.', 'I don’t answer. I point my chin toward the arena. The squire waits for an answer and leaves without one.')] },
-        { id: 'tremida', se: (st) => disparado.escudeiro(st), tremida: true, deslize: true, flag: 'escudeiroOuviu', aviso: T('O escudeiro vai contar a Markus.', 'The squire will tell Markus.'), voz: 'deslize-escudeiro', vozAtraso: 200, txt: T('"Diga a ele que estou pronta... pronto. Que verá depois."', '"Tell him La— tell him he’ll see it after."'),
+        { id: 'tremida', se: (st) => disparado.escudeiro(st), tremida: true, deslize: true, flag: 'escudeiroOuviu', aviso: T('O escudeiro ouviu. Vai contar.', 'The squire heard. He’ll tell.'), voz: 'deslize-escudeiro', vozAtraso: 200, txt: T('"Diga a ele que estou pronta... pronto. Que verá depois."', '"Tell him La— tell him he’ll see it after."'),
           resultado: [T('O escudeiro demora o olho na fenda do meu elmo. Depois vai. Fico com a mão no cabo da espada até os passos dele sumirem.', 'The squire’s eyes linger on the slit of my helmet. Then he goes. I keep my hand on the sword’s grip until his footsteps are gone.')] },
       ] } }, // N
 
@@ -633,9 +683,13 @@ window.LIVRO = {
           ? T('— Obrigad... o — ele repete, devagar, arrastando a sílaba que eu engoli ontem. — Te vi nos corredores, Azarão. — Os olhos dele sobem e descem pela fenda do elmo. — Não lembro do seu rosto. Mas dessa voz eu lembro.', '— Thank you for the... — he repeats, slowly, stopping exactly where I stopped yesterday. — I’ve seen you in the corridors, Underdog. — His eyes slide up and down the slit of my helmet. — I don’t remember your face. But that voice I remember.')
           : T('— Te vi nos corredores, Azarão. — Os olhos dele sobem e descem pela fenda do elmo. — Não lembro do seu rosto.', '— I’ve seen you in the corridors, Underdog. — His eyes slide up and down the slit of my helmet. — I don’t remember your face.')), // N
         se(() => !engoliu('joseph') && jantar().joseph === 'disse', T('— Estou no seu caminho, Azarão? — Ele ri sozinho. — Esses dias alguém me disse isso.', '— Am I in your way, Underdog? — He laughs to himself. — Someone told me that the other day.')), // N v8
+        (st) => (mascara(st) === 'fanfarrao' ? T('— O que ergue a espada para as moças — ele diz, alto, para o túnel inteiro ouvir.', '— The one who raises his sword for the ladies — he says, loud, for the whole tunnel to hear.')
+          : mascara(st) === 'sombra' ? T('— O que não tira o elmo nem para mijar — ele diz, alto, para o túnel inteiro ouvir.', '— The one who won’t take his helmet off even to piss — he says, loud, for the whole tunnel to hear.') : null), // v11 · O1
+        se((st) => !!st.f.josephSabeCilha, T('— Mandaram embora o meu escudeiro. Por causa de uma cilha. — Ele bate a bengala na pedra. — Dizem que foi você.', '— They sent my squire away. Over a girth. — He taps his cane on the stone. — They say it was you.')), // v11 · 6.2
+        se((st) => st.escolhas.escudeiro === 'calar', T('Atrás dele, o escudeiro que cortou a cilha segura o odre de reserva e desvia os olhos da minha fenda. Ele sabe que eu sei.', 'Behind him, the squire who cut the girth holds the spare wineskin and looks away from my slit. He knows I know.')), // v11 · O10
       ],
       escolha: { id: 'deslize5', pergunta: T('Joseph', 'Joseph'), opcoes: [
-        { id: 'ninguem', voz: 'ninguem-lembra', vozAtraso: 200, txt: T('"Ninguém lembra."', '"Nobody does."'), resultado: [T('Ele ri pelo nariz e recolhe a bengala.', 'He laughs through his nose and draws back his cane.')] },
+        { id: 'ninguem', voz: 'ninguem-lembra', vozAtraso: 200, txt: T('"Ninguém lembra."', '"Nobody does."'), resultado: [T('Ele solta uma risada grossa, que bate nas paredes do túnel, e recolhe a bengala.', 'He lets out a thick laugh that bounces off the tunnel walls, and draws back his cane.')] },
         { id: 'calar', silencio: true, pulso: 2.6, resultado: [T('Ele fica olhando até eu sair do túnel. Sinto o olhar na nuca, por dentro do aço.', 'He keeps looking until I’m out of the tunnel. I feel his gaze on the back of my neck, through the steel.')] },
       ] } }, // N
 
@@ -678,12 +732,14 @@ window.LIVRO = {
         cavaleiro: [T('Do outro lado da arena, o Cavaleiro de pedra branca segura a espada de ponta para baixo. Ainda não chove, e mesmo assim o rosto dele está escuro de umidade. Peço coragem sem mexer a boca.', 'Across the arena, the Knight of white stone holds his sword point-down. It isn’t raining yet, and still his face is dark with damp. I ask for courage without moving my lips.')],
       }[st.escolhas.olhar] || [T('A voz do arauto me puxa de volta para o círculo antes de eu decidir para onde olhar.', 'The herald’s voice pulls me back into the circle before I decide where to look.')]) },
 
-    { id: 'c08', elmo: true, zona: 'chuva', fundo: { video: VID('chuva-comeca'), img: IMG('markus-viseira'), kb: 'none', foco: '50% 45%', dim: .45, clima: 'chuva' }, pulso: 2.4, sons: [{ s: 'assets/audio/sfx/chuva-elmo.mp3', p: 2, v: .6 }, { s: 'assets/audio/sfx/sino-arena.mp3', p: -1, v: .85, fim: true }],
+    { id: 'c08', elmo: true, zona: 'chuva', fundo: { video: VID('chuva-comeca'), img: IMG('markus-viseira'), kb: 'none', foco: '50% 45%', dim: .45, clima: 'chuva' }, pulso: 2.4, sons: [{ s: 'assets/audio/sfx/viseira.mp3', p: 0, v: .55 }, { s: 'assets/audio/sfx/chuva-elmo.mp3', em: 'Começa a chover, forte. A primeira gota bate no meu elmo. Depois, todas. Meu coração bate tão rápido quanto a chuva cai.', v: .6 }, { s: 'assets/audio/sfx/sino-arena.mp3', p: -1, v: .85, fim: true }],
       texto: [
         T('Markus ergue a viseira para me cumprimentar, como manda o costume antes do combate, e espera. Eu não ergo a minha. Ele fica um instante assim, de rosto à mostra, com a mão no elmo.', 'Markus raises his visor to greet me, as the custom demands before a bout, and waits. I don’t raise mine. He stays like that a moment, face bare, hand on his helmet.'), // M
         (st) => (st.f.escudeiroOuviu
           ? T('— Que vença quem a merece — ele diz. Olha a fenda do meu elmo mais do que o costume pede. Depois baixa a viseira, devagar.', '— May the one who deserves her win — he says. He looks at the slit of my helmet longer than custom asks. Then he lowers the visor, slowly.')
           : T('— Que vença quem a merece — ele diz. Depois baixa a viseira, devagar.', '— May the one who deserves her win — he says. Then he lowers the visor, slowly.')), // N
+        (st) => (mascara(st) === 'fanfarrao' ? T('Antes de a viseira fechar, ainda diz: — Hoje não tem arquibancada para você, Merrow. Só eu.', 'Before the visor closes, he adds: — No stands for you today, Merrow. Just me.')
+          : mascara(st) === 'sombra' ? T('Antes de a viseira fechar, ainda diz: — Quero ver você fazer barulho, Merrow. Uma vez.', 'Before the visor closes, he adds: — I want to hear you make some noise, Merrow. Once.') : null), // v11 · O1
         se(() => !!jantar().markus, T('Pela viseira dele não vejo os olhos. Vejo o elmo inclinar para a minha mão no cabo da espada.', 'Through his visor I can’t see his eyes. I see the helmet tilt toward my hand on the sword’s grip.')), // N v8 (os calos, do jantar)
         T('Começa a chover, forte. A primeira gota bate no meu elmo. Depois, todas. Meu coração bate tão rápido quanto a chuva cai.', 'It starts to rain, hard. The first drop taps my helmet. Then all of them. My heart beats as fast as the rain falls.'), // M
         T('Pela fenda entra cheiro de terra molhada e de pedra. Respiro fundo. É o primeiro cheiro bom desde que o Torneio começou.', 'Through the slit comes the smell of wet earth and stone. I breathe in deep. It’s the first good smell since the Tournament began.'), // N
@@ -741,11 +797,11 @@ window.LIVRO = {
         T('Ele espera. Quer que eu ofereça.', 'He waits. He wants me to make the offer.'), // N
       ], vozAuto: [{ voz: 'osmund-inscrever', p: 0 }, { voz: 'osmund-ninguem', p: 3 }, { voz: 'osmund-entao', p: 6 }],
       escolha: { id: 'pagamento', pergunta: T('O preço', 'The price'), opcoes: [
-        { id: 'colar', aviso: T('Osmund vai guardar isso.', 'Osmund will keep that.'), peso: 1, txt: T('O colar do casamento', 'The wedding necklace'), txtNervoso: T('O colar... o do casamento', 'The necklace... the wedding one'),
+        { id: 'colar', aviso: T('Osmund guardou.', 'Osmund kept it.'), peso: 1, txt: T('O colar do casamento', 'The wedding necklace'), txtNervoso: T('O colar... o do casamento', 'The necklace... the wedding one'),
           resultado: [T('Tiro do pescoço o colar que minha mãe mandou fazer para o casamento. Esmeraldas, para combinar com os meus olhos, ela disse. Uso desde a última prova do vestido, para acostumar o pescoço. Ponho em cima da bolsa. Ele olha as pedras sem tocar nelas. Depois toca.', 'I take from my neck the necklace my mother had made for the wedding. Emeralds, to match my eyes, she said. I’ve worn it since the last fitting of the gown, to get my neck used to it. I set it on top of the purse. He looks at the stones without touching them. Then he does.')] },
-        { id: 'promessa', aviso: T('Osmund vai guardar isso.', 'Osmund will keep that.'), peso: 2, voz: [{ voz: 'pagar-promessa', p: 0 }, { voz: 'pagar-lembro', p: 3 }], txt: T('Uma promessa de rainha', 'A queen’s promise'), txtNervoso: T('Uma promessa... de rainha', 'A promise... a queen’s'),
+        { id: 'promessa', aviso: T('Osmund guardou.', 'Osmund kept it.'), peso: 2, voz: [{ voz: 'pagar-promessa', p: 0 }, { voz: 'pagar-lembro', p: 3 }], txt: T('Uma promessa de rainha', 'A queen’s promise'), txtNervoso: T('Uma promessa... de rainha', 'A promise... a queen’s'),
           resultado: [T('— Quando eu for Mãe-Rainha, você vai ter o que pedir. Uma vez. O que for.', '— When I’m Mother-Queen, you’ll have whatever you ask. Once. Anything.'), T('Ele me olha um tempo, sem piscar.', 'He looks at me a while, without blinking.'), T('— Rainhas esquecem, Alteza.', '— Queens forget, Highness.'), T('— Eu lembro.', '— I’ll remember.'), T('Ele anota alguma coisa num papel pequeno, dobra e guarda dentro do próprio livro. Não me mostra o que escreveu.', 'He writes something on a small slip of paper, folds it, and tucks it inside his own book. He doesn’t show me what he wrote.')] },
-        { id: 'confissao', aviso: T('Osmund vai guardar isso.', 'Osmund will keep that.'), peso: 1, voz: 'pagar-verdade', vozAtraso: 300, txt: T('A confissão', 'The confession'),
+        { id: 'confissao', aviso: T('Osmund guardou.', 'Osmund kept it.'), peso: 1, voz: 'pagar-verdade', vozAtraso: 300, txt: T('A confissão', 'The confession'),
           resultado: [T('— Eu não tenho mais nada. Só o motivo.', '— I have nothing else. Only the reason.'),
             T('Conto. Que a lei diz que vence o melhor, e que eu sou a melhor, e que ninguém nunca vai me deixar provar. Falo mais do que queria, e a voz falha numa parte que eu não ensaiei.', 'I tell him. That the law says the best one wins, and that I am the best, and that nobody will ever let me prove it. I say more than I meant to, and my voice breaks on a part I hadn’t rehearsed.'), // v8 (a devota da lei, do Cap. II)
             T('Ele ouve alisando a página com a palma. Quando termino, nada mudou no rosto dele.', 'He listens, smoothing the page with his palm. When I finish, nothing in his face has changed.'),
@@ -795,9 +851,9 @@ window.LIVRO = {
             : [T('— Naquela manhã, você não disse sim — ela diz. — E agora quer três dias de joelhos.', '— That morning, you didn’t say yes — she says. — And now you want three days on your knees.'), T('Ela me olha do jeito que olhou as minhas mãos.', 'She looks at me the way she looked at my hands.')]), // N
       ],
       escolha: { id: 'vigilia', pergunta: T('A resposta', 'The answer'), opcoes: [
-        { id: 'paz', aviso: T('Sua mãe vai lembrar disso.', 'Your mother will remember that.'), peso: 1, lagrimas: true, voz: 'vigilia-paz', txt: T('"Quero chegar ao casamento em paz com Ele."', '"I want to come to the wedding at peace with Him."'), txtNervoso: T('"Quero chegar ao... em paz com Ele."', '"I want to come to the... at peace with Him."'), vozNervosa: 'vigilia-paz-nervosa',
+        { id: 'paz', aviso: T('Minha mãe guardou isso.', 'My mother kept that.'), peso: 1, lagrimas: true, voz: 'vigilia-paz', txt: T('"Quero chegar ao casamento em paz com Ele."', '"I want to come to the wedding at peace with Him."'), txtNervoso: T('"Quero chegar ao... em paz com Ele."', '"I want to come to the... at peace with Him."'), vozNervosa: 'vigilia-paz-nervosa',
           resultado: (st) => fimVigilia(st), resultadoNervoso: (st) => fimVigilia(st) },
-        { id: 'medo', aviso: T('Sua mãe vai lembrar disso.', 'Your mother will remember that.'), voz: 'vigilia-medo', txt: T('"Rezar é o que eu sei fazer quando tenho medo."', '"Praying is what I know how to do when I’m afraid."'),
+        { id: 'medo', aviso: T('Minha mãe guardou isso.', 'My mother kept that.'), voz: 'vigilia-medo', txt: T('"Rezar é o que eu sei fazer quando tenho medo."', '"Praying is what I know how to do when I’m afraid."'),
           resultado: (st) => fimVigilia(st) },
       ] } },
     { id: 'b07', zona: 'tenda', fundo: () => (comGuarda() ? { img: IMG('capela-guarda'), kb: 'in', foco: '60% 45%', dim: .5 } : { video: VID('tenda-vela'), img: IMG('tenda-objetos'), kb: 'none', foco: '80% 45%', dim: .4, clima: 'velas' }), pulso: .8, vozAuto: [{ voz: 'coragem-tenda', p: -1 }],
@@ -824,7 +880,7 @@ window.LIVRO = {
         T('Na tribuna, minha mãe se inclina sobre o parapeito.', 'In the royal box, my mother leans out over the parapet.'), // N
       ] },
 
-    { id: 'c10b', zona: 'chuva', limpo: true, silencio: .45, fundo: { video: VID('justine-de-pe'), img: IMG('laura-revelada'), kb: 'none', foco: '55% 40%', dim: .4, clima: 'chuva' }, pulso: 2.6, quente: () => J2().faixa !== 'rival', vozAuto: () => (engoliu('noiva') ? [{ voz: 'merecia-voce', p: J2().faixa === 'semnome' ? 2 : 1 }] : null),
+    { id: 'c10b', zona: 'chuva', limpo: true, silencio: .45, fundo: { video: VID('justine-de-pe'), img: IMG('laura-revelada'), kb: 'none', foco: '55% 40%', dim: .4, clima: 'chuva' }, pulso: 2.6, sons: [{ cena: 'tema', p: 0 }], quente: () => J2().faixa !== 'rival', vozAuto: () => (engoliu('noiva') ? [{ voz: 'merecia-voce', p: J2().faixa === 'semnome' ? 2 : 1 }] : null),
       texto: [(st) => (justineDePe(st) ? T('Lá em cima, no meio de todos sentados, uma pessoa está de pé. Justine. Não sei desde quando.', 'Up there, among everyone seated, one person is standing. Justine. I don’t know since when.')
         : J2().faixa === 'rival' ? T('Lá em cima, a arquibancada se levanta aos poucos, fileira por fileira. Justine é a última. Fica de pé com as mãos fechadas na frente do vestido, sem bater palma.', 'Up there, the stands rise little by little, row by row. Justine is the last. She stands with her hands clasped in front of her gown, not clapping.')
           : T('Lá em cima, Justine se levanta. É a primeira.', 'Up there, Justine rises. She’s the first.')),
@@ -864,6 +920,10 @@ window.LIVRO = {
           : T('Atrás dela, Simon está com as duas mãos na cabeça. Depois baixa uma e bate dois dedos no peito, duas vezes: o sinal do laranjal, de pedir mais uma rodada.', 'Behind her, Simon has both hands on his head. Then he lowers one and taps two fingers on his chest, twice: our sign from the orangery, for one more round.')), // N
         se((st) => !!st.f.josephDesconfia, T('Na boca do túnel, Joseph ergue o odre na minha direção, como quem brinda a uma aposta que ganhou sozinho.', 'At the mouth of the tunnel, Joseph raises his wineskin toward me, like a man toasting a bet he won alone.')), // N
         se((st) => st.escolhas.piada === 'piada', T('Na galeria, o cavaleiro de barba ruiva está de boca aberta. Tenho medo de que se apaixonem, eu disse a ele. Ele lembra. Dá para ver que lembra.', 'In the gallery, the red-bearded knight’s mouth is hanging open. I’m afraid they’ll fall in love with me, I told him. He remembers. You can see he remembers.')), // N
+        se((st) => !!st.f.placarDesconfia, T('Ao lado de Osmund, o oficial do placar passa o dedo por uma linha da tábua de cera e acena uma vez, devagar, como quem confere uma conta que já sabia.', 'Beside Osmund, the scorekeeper runs a finger along one line of his wax tablet and nods once, slowly, like a man checking a sum he already knew.')), // v11 · O4
+        se((st) => (st.deslizes || 0) >= 3, T('Na grade, um escudeiro diz para o outro, alto demais: — Eu disse. A voz. Ninguém manda ele calar.', 'At the rail, one squire says to another, too loud: — I told you. The voice. Nobody tells him to be quiet.')), // v11 · 6.2
+        (st) => (mascara(st) === 'fanfarrao' ? T('Na arquibancada, alguém ri, alto, sozinho, do jeito que riam quando eu erguia a espada. O riso para no meio.', 'In the stands, someone laughs, loud, alone, the way they laughed when I raised my sword. The laugh stops halfway.')
+          : mascara(st) === 'sombra' ? T('Na arquibancada, ninguém ri. Um murmúrio começa na última fileira e desce, de banco em banco, como a chuva.', 'In the stands, nobody laughs. A murmur starts in the last row and comes down, bench by bench, like the rain.') : null), // v11 · O1
         T('O arauto ergue o bastão e faz o que sempre fez. Começa a lei.', 'The herald raises his staff and does what he has always done. He begins the law.'), // N
         T('— Pela lei de Redom, aquele que vence o Torneio Real é o General-Rei, e toma por esposa a Mãe-Rainha...', '— By the law of Redom, he who wins the Royal Tournament is the General-King, and takes to wife the Mother-Queen...'), // N
         T('A Mãe-Rainha escolhida sou eu.', 'The chosen Mother-Queen is me.'), // N
@@ -889,9 +949,9 @@ window.LIVRO = {
         T('Ele sai antes de eu pensar em perguntar como sabe.', 'He leaves before I think to ask how he knows.'),
       ],
       escolha: { id: 'noite', pergunta: T('A primeira noite', 'The first night'), opcoes: [
-        { id: 'justine', aviso: T('Justine vai lembrar disso.', 'Justine will remember that.'), quente: true, txt: T('Ir ao oratório', 'Go to the shrine'), resultado: [T('Abro a janela.', 'I open the window.')] },
-        { id: 'markus', aviso: T('Markus vai lembrar disso.', 'Markus will remember that.'), txt: T('Ir à tenda dos curandeiros', 'Go to the healers’ tent'), resultado: [T('Abro a janela.', 'I open the window.')] },
-        { id: 'ficar', aviso: T('Sua mãe vai lembrar disso.', 'Your mother will remember that.'), txt: T('Ficar no quarto', 'Stay in the room'), resultado: [T('Fecho a janela. Sento no chão, encostada na cama, de vestido.', 'I close the window. I sit on the floor, leaning against the bed, in my dress.')] },
+        { id: 'justine', quente: true, txt: T('Ir ao oratório', 'Go to the shrine'), resultado: [T('Abro a janela.', 'I open the window.')] },
+        { id: 'markus', txt: T('Ir à tenda dos curandeiros', 'Go to the healers’ tent'), resultado: [T('Abro a janela.', 'I open the window.')] },
+        { id: 'ficar', txt: T('Ficar no quarto', 'Stay in the room'), resultado: [T('Fecho a janela. Sento no chão, encostada na cama, de vestido.', 'I close the window. I sit on the floor, leaning against the bed, in my dress.')] },
       ] } },
 
     // ----- Justine
@@ -922,7 +982,7 @@ window.LIVRO = {
         T('Ouço a respiração dela, curta, pela boca. A minha está igual.', 'I can hear her breathing, short, through her mouth. Mine is the same.'),
       ],
       escolha: { id: 'oratorio', pergunta: T('Justine', 'Justine'), opcoes: [
-        { id: 'beijar', quente: true, aviso: T('Justine vai lembrar disso.', 'Justine will remember that.'), txt: T('Beijar Justine', 'Kiss Justine'),
+        { id: 'beijar', quente: true, aviso: T('Justine guardou isso.', 'Justine kept that.'), txt: T('Beijar Justine', 'Kiss Justine'),
           voz: (st) => (laco(st) >= 2 ? [{ voz: 'deixa', p: 3 }] : null),
           resultado: (st) => (laco(st) >= 2
             ? [T('Encosto a boca na dela. É rápido e desajeitado, e o nariz dela bate no meu. Ela ri baixo, sem se afastar.', 'I touch my mouth to hers. It’s quick and clumsy, and her nose bumps mine. She laughs softly, without pulling away.'),
@@ -932,14 +992,14 @@ window.LIVRO = {
             : [T('Chego perto. Ela põe dois dedos nos meus lábios, leve, e não tira.', 'I lean in. She puts two fingers on my lips, lightly, and keeps them there.'),
               T('— Não com o contrato na mesa do meu pai.', '— Not with the contract on my father’s desk.'),
               T('Depois tira os dedos e fica olhando para eles.', 'Then she takes her fingers away and keeps looking at them.')]) },
-        { id: 'mao', aviso: T('Justine vai lembrar disso.', 'Justine will remember that.'), txt: T('Mostrar as mãos', 'Show her my hands'), voz: [{ voz: 'sao-minhas', p: 2 }],
+        { id: 'mao', aviso: T('Justine guardou isso.', 'Justine kept that.'), txt: T('Mostrar as mãos', 'Show her my hands'), voz: [{ voz: 'sao-minhas', p: 2 }],
           resultado: (st) => [jogouII() ? T('Estendo as mãos com a palma para cima. Ela passa o polegar pelos calos, um por um, como da outra vez.', 'I hold out my hands, palms up. She runs her thumb over the calluses, one by one, like the other time.')
             : T('Estendo as mãos com a palma para cima. Ela passa o polegar pelos calos, um por um.', 'I hold out my hands, palms up. She runs her thumb over the calluses, one by one.'),
             T('— Ainda não são mãos de rainha.', '— They’re still not a queen’s hands.'),
             T('— São as minhas.', '— They’re mine.'),
             laco(st) >= 2 ? T('Ela fecha os meus dedos em cima dos dela e não solta. Ficamos assim diante da Juíza até a última vela.', 'She closes my fingers over hers and doesn’t let go. We stay like that before the Judge until the last candle.')
               : T('Ela solta, primeiro o polegar, depois o resto.', 'She lets go, the thumb first, then the rest.')] },
-        { id: 'contrato', aviso: T('Justine vai lembrar disso.', 'Justine will remember that.'), txt: T('Perguntar do contrato', 'Ask about the contract'), voz: [{ voz: 'quando-assinam', p: 0 }],
+        { id: 'contrato', aviso: T('Justine guardou isso.', 'Justine kept that.'), txt: T('Perguntar do contrato', 'Ask about the contract'), voz: [{ voz: 'quando-assinam', p: 0 }],
           resultado: (st) => [T('— Quando assinam?', '— When do they sign?'),
             T('— Amanhã — ela diz. — Hoje ainda não.', '— Tomorrow — she says. — Not tonight.'),
             laco(st) >= 2 ? T('É ela que se inclina. A boca dela encosta na minha, rápida, e volta para o lugar. Depois fica olhando para a Juíza, com as orelhas vermelhas.', 'She is the one who leans in. Her mouth touches mine, quickly, and goes back where it was. Then she keeps looking at the Judge, her ears red.')
@@ -980,14 +1040,14 @@ window.LIVRO = {
           : T('— Procurei a luta inteira. Estava aí.', '— I looked for it the whole fight. It was right there.')),
       ],
       escolha: { id: 'markusNoite', pergunta: T('Markus', 'Markus'), opcoes: [
-        { id: 'lei', aviso: T('Markus vai lembrar disso.', 'Markus will remember that.'), voz: [{ voz: 'lei-vence', p: 0 }], txt: T('Falar da lei', 'Talk about the law'),
+        { id: 'lei', aviso: T('Markus guardou isso.', 'Markus kept that.'), voz: [{ voz: 'lei-vence', p: 0 }], txt: T('Falar da lei', 'Talk about the law'),
           resultado: [T('— A lei diz que vence o melhor.', '— The law says the best one wins.'),
             T('Ele pensa antes de responder.', 'He thinks before he answers.'),
             T('— Eu sabia a lei de cor, alteza. Só não sabia que a senhora tinha lido a mesma que eu.', '— I knew the law by heart, Highness. I just didn’t know you had read the same one.')] },
-        { id: 'braco', aviso: T('Markus vai lembrar disso.', 'Markus will remember that.'), txt: T('Perguntar do braço', 'Ask about his arm'), voz: [{ voz: 'doi', p: 0 }],
+        { id: 'braco', aviso: T('Markus guardou isso.', 'Markus kept that.'), txt: T('Perguntar do braço', 'Ask about his arm'), voz: [{ voz: 'doi', p: 0 }],
           resultado: [T('— Dói?', '— Does it hurt?'),
             T('— Fino — ele diz, e toca a faixa com dois dedos. — Bem onde a placa não alcança. Eu teria escolhido o mesmo.', '— Clean — he says, and touches the bandage with two fingers. — Right where the plate doesn’t reach. I’d have chosen the same.')] },
-        { id: 'espera', se: (st) => !!(st.arena && st.arena.markus && (st.arena.markus.misericordia || st.arena.markus.avancou)), aviso: T('Markus vai lembrar disso.', 'Markus will remember that.'),
+        { id: 'espera', se: (st) => !!(st.arena && st.arena.markus && (st.arena.markus.misericordia || st.arena.markus.avancou)), aviso: T('Markus guardou isso.', 'Markus kept that.'),
           voz: (st) => [{ voz: st.arena.markus.avancou ? 'voce-esperou-2' : 'voce-esperou', p: 0 }],
           txt: (st) => (st.arena.markus.avancou ? T('Falar da vaia', 'Talk about the booing') : T('Falar da espera', 'Talk about the waiting')),
           resultado: (st) => (st.arena.markus.avancou
@@ -1021,11 +1081,11 @@ window.LIVRO = {
         T('— Quatro mentiras este mês — ela diz. — Eu contei.', '— Four lies this month — she says. — I counted.'),
       ],
       escolha: { id: 'mae', pergunta: T('Minha mãe', 'My mother'), opcoes: [
-        { id: 'cinco', aviso: T('Sua mãe vai lembrar disso.', 'Your mother will remember that.'), voz: [{ voz: 'cinco', p: 0 }], txt: T('"Cinco."', '"Five."'),
+        { id: 'cinco', aviso: T('Minha mãe guardou isso.', 'My mother kept that.'), voz: [{ voz: 'cinco', p: 0 }], txt: T('"Cinco."', '"Five."'),
           resultado: [T('— Cinco.', '— Five.'), T('O polegar dela para.', 'Her thumb stops.'), T('— Qual eu perdi?', '— Which one did I miss?'), T('Fico olhando o polegar dela. Ela não pergunta de novo.', 'I keep my eyes on her thumb. She doesn’t ask again.')] },
-        { id: 'desculpa', lagrimas: true, aviso: T('Sua mãe vai lembrar disso.', 'Your mother will remember that.'), voz: [{ voz: 'desculpa-mae', p: 0 }], txt: T('"Desculpa, mãe."', '"I’m sorry, Mother."'),
+        { id: 'desculpa', lagrimas: true, aviso: T('Minha mãe guardou isso.', 'My mother kept that.'), voz: [{ voz: 'desculpa-mae', p: 0 }], txt: T('"Desculpa, mãe."', '"I’m sorry, Mother."'),
           resultado: [T('— Desculpa, mãe.', '— I’m sorry, Mother.'), T('Ela olha os meus olhos molhados um tempo.', 'She looks at my wet eyes a while.'), T('— Essa é a quinta.', '— That’s the fifth.')] },
-        { id: 'calar', silencio: true, aviso: T('Sua mãe vai lembrar disso.', 'Your mother will remember that.'),
+        { id: 'calar', silencio: true, aviso: T('Minha mãe guardou isso.', 'My mother kept that.'),
           resultado: [T('Ficamos as duas caladas. O polegar dela continua nos calos.', 'We both stay quiet. Her thumb stays on the calluses.')] },
       ] } },
     { id: 'd3', zona: 'aposentos', se: (st) => st.escolhas.noite === 'ficar', fundo: { img: IMG('quarto-cadeira'), kb: 'out', foco: '55% 45%', dim: .55 }, pulso: 1.2, fim: true, vozAuto: [{ voz: 'ate-o-fim', p: 3 }], sons: [{ cena: ['dobradicaMeia', 'sinoLonge'], p: -1 }],
@@ -1048,8 +1108,12 @@ window.LIVRO = {
     return { bpm: q === 'markus' ? -4 : -8, vaia: 0, janelaK: 1.1, grito: 'multidao-azarao' };
   },
 
+  // v11 · O6/O8: o que a história passa para a arena
+  arenaExtra: (st, q) => ({ sabeAviso: olharGaleria(st) === 'nariz' || simonSabe(), provocou: q === 'joseph' ? (st.escolhas.entrada || null) : null, leitura: q === 'markus' ? olharGaleria(st) : null }),
+
   // ---------------------------------------------------------------- o que este capítulo deixa para os próximos
   estadoFinal: (st) => ({
+    mascara: mascara(st), entrada: st.escolhas.entrada || null, galeria: olharGaleria(st),   // v11
     peso: st.peso, bpm: st.bpm, pagamento: st.escolhas.pagamento || null, assistiu: assistiu(st), lenco: lenco(st), vigilia: st.escolhas.vigilia || null,
     simonSabe: simonSabe(), simonAjudou: simonVem(st), justineDePe: justineDePe(st), olhar: st.escolhas.olhar || null,
     misericordia: !!(st.arena && st.arena.markus && st.arena.markus.misericordia), avancouNaGuarda: !!(st.arena && st.arena.markus && st.arena.markus.avancou), nome: 'laura', titulo: lamina(st) ? 'lamina' : null, josephDesconfia: !!st.f.josephDesconfia, escudeiroOuviu: !!st.f.escudeiroOuviu, placarDesconfia: !!st.f.placarDesconfia, deslizes: st.deslizes || 0, comeu: st.escolhas.comer === 'comer', arqueria: st.arqueria || null,
@@ -1110,8 +1174,10 @@ window.LIVRO = {
     const d = st.deslizes || 0;
     notas.push(d === 0 ? L('A máscara não escorregou nenhuma vez antes do elmo cair.', 'The mask never slipped before the helmet fell.')
       : (d === 1 ? L('A máscara escorregou uma vez', 'The mask slipped once') : L(`A máscara escorregou ${d} vezes`, `The mask slipped ${d} times`)) + L(' antes do elmo cair.', ' before the helmet fell.'));
+    { const m = mascara(st); if (m) notas.push(m === 'fanfarrao' ? L('Para a arquibancada, Laus foi o que erguia a espada.', 'To the stands, Laus was the one who raised his sword.') : L('Para a arquibancada, Laus foi o que nunca fez barulho.', 'To the stands, Laus was the one who never made a sound.')); }   // v11 · O1
     const linhas = [
-      { id: 'assistir', opcao: st.escolhas.assistir, q: L('A semifinal de Markus', 'Markus’s semifinal'), a: assistiu(st) ? L('Assistiu da galeria', 'Watched from the gallery') : L('Dormiu', 'Slept') },
+      st.escolhas.entrada ? { id: 'entrada', opcao: st.escolhas.entrada, q: L('Diante da arquibancada', 'Before the stands'), a: { erguer: L('Ergueu a espada', 'Raised the sword'), bater: L('Bateu no escudo', 'Struck the shield'), esperar: L('Esperou, imóvel', 'Waited, unmoving') }[st.escolhas.entrada] } : null,   // v11
+      { id: 'assistir', opcao: st.escolhas.assistir, q: L('A semifinal de Markus', 'Markus’s semifinal'), a: assistiu(st) ? ({ nariz: L('Assistiu da galeria, de olho no elmo dele', 'Watched from the gallery, eyes on his helmet'), pes: L('Assistiu da galeria, de olho nos pés dele', 'Watched from the gallery, eyes on his feet'), escudo: L('Assistiu da galeria, de olho no escudo', 'Watched from the gallery, eyes on the shield'), tribuna: L('Assistiu da galeria, e olhou para a tribuna', 'Watched from the gallery, and looked up at the royal box') }[olharGaleria(st)] || L('Assistiu da galeria', 'Watched from the gallery')) : L('Dormiu', 'Slept') },
       { id: 'pagamento', opcao: pg, q: L('O preço de Osmund', 'Osmund’s price'), a: { colar: L('O colar do casamento', 'The wedding necklace'), promessa: L('Uma promessa de rainha', 'A queen’s promise'), confissao: L('Uma confissão assinada', 'A signed confession') }[pg] || '—' },
       { id: 'vigilia', opcao: st.escolhas.vigilia, q: L('A mentira da vigília', 'The vigil lie'), a: { paz: L('"Em paz com Ele"', '"At peace with Him"'), medo: L('"Quando tenho medo"', '"When I’m afraid"') }[st.escolhas.vigilia] || '—' },
       { id: 'olhar', opcao: st.escolhas.olhar || 'nenhum', q: L('Pela fenda do elmo', 'Through the helmet’s slit'), a: { tribuna: L('A cadeira vazia', 'The empty chair'), simon: 'Simon', justine: 'Justine', osmund: 'Osmund', cavaleiro: L('O Cavaleiro de pedra', 'The stone Knight') }[st.escolhas.olhar] || L('Não deu tempo de olhar', 'No time to look') },
